@@ -60,6 +60,8 @@ class WebSession:
         self._responses = queue.Queue()
         self._responder = None
         self._reprint_handler = None
+        self._event_select_handler = None
+        self._logout_handler = None
 
         self._thumb_cache = {}
 
@@ -69,7 +71,9 @@ class WebSession:
             "max": self._settings.get_max_num_photos(),
             "warn": self._settings.get_warn_num_photos(),
         }
+        self._event = None
         self._event_name = self._settings.get_event_name()
+        self._user_email = None
 
     # ---------- engine side ----------
 
@@ -85,6 +89,46 @@ class WebSession:
         :param handler: callable(photo name, copies) -> photos still waiting in the print queue
         """
         self._reprint_handler = handler
+
+    def set_event_select_handler(self, handler):
+        """
+        :param handler: callable(event_dict) -> None
+        """
+        self._event_select_handler = handler
+
+    def set_logout_handler(self, handler):
+        """
+        :param handler: callable() -> None
+        """
+        self._logout_handler = handler
+
+    def set_event_context(self, event: dict = None, framed_photos_path: str = None):
+        with self._lock:
+            self._event = dict(event) if event else None
+            self._event_name = (event.get("name") or "") if event else ""
+            if framed_photos_path is not None:
+                self._framed_photos_path = framed_photos_path
+                self._thumb_cache.clear()
+            self._bump()
+
+    def set_user_email(self, email: str = None):
+        with self._lock:
+            if self._user_email != email:
+                self._user_email = email
+                self._bump()
+
+    def select_event(self, event: dict):
+        if self._event_select_handler is not None:
+            self._event_select_handler(event)
+        else:
+            self.set_event_context(event)
+
+    def logout(self):
+        if self._logout_handler is not None:
+            self._logout_handler()
+        else:
+            self.set_event_context(None)
+            self.set_user_email(None)
 
     def set_phase(self, phase: str, status: str = None):
         with self._lock:
@@ -239,5 +283,7 @@ class WebSession:
                 "camera": self._camera_ok,
                 "printer": self._printer_ok,
             },
+            "event": self._event,
             "event_name": self._event_name,
+            "user_email": self._user_email,
         }

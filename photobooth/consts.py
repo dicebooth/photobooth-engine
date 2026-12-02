@@ -25,8 +25,9 @@ UPLOAD_LOG_FILE = "photobooth-upload.log"
 
 # Backend defaults
 DEFAULT_BACKEND_URL = "http://localhost:8000"
-DEFAULT_CLIENT_ID = "agent"
 DEFAULT_TIMEOUT = (5.0, 30.0)
+FIREBASE_IDENTITY_TOOLKIT_URL = "https://identitytoolkit.googleapis.com/v1"
+FIREBASE_SECURETOKEN_URL = "https://securetoken.googleapis.com/v1"
 
 # Camera/WiFi settings
 CAMERA_EVENT_TIMEOUT_MS = 1000

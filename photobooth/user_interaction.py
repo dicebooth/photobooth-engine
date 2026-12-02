@@ -253,3 +253,53 @@ class UserInterface:
             obj.render(timg.Ansi24HblockMethod)
         except Exception as e:
             print(f"Error rendering terminal preview: {e}")
+
+
+def cli_login_and_select_event(backend) -> dict:
+    """Prompt for Firebase email/password and event selection in CLI mode."""
+    import getpass
+    from photobooth.backend.backend_endpoint import FirebaseAuthError
+
+    while True:
+        if not backend.is_authenticated:
+            print("\n=== Login Firebase ===")
+            email = input("Email: ").strip()
+            password = getpass.getpass("Password: ")
+            try:
+                backend.sign_in(email, password)
+                print(f"Accesso effettuato come {backend.user_email}")
+            except FirebaseAuthError as exc:
+                print(f"Autenticazione fallita: {exc}")
+                continue
+
+        try:
+            events = backend.get_events()
+        except Exception as exc:
+            print(f"Errore nel caricamento degli eventi: {exc}")
+            choice = input("Vuoi riprovare con un altro account? [y/N]: ").strip().lower()
+            if choice == "y":
+                backend.logout()
+            continue
+
+        if not events:
+            print("Nessun evento disponibile per questo account.")
+            choice = input("Premi Invio per ricaricare oppure digita 'logout' per cambiare utente: ").strip().lower()
+            if choice == "logout":
+                backend.logout()
+            continue
+
+        print("\n=== Seleziona Evento ===")
+        for idx, ev in enumerate(events, start=1):
+            city = f" - {ev['city']}" if ev.get("city") else ""
+            print(f"[{idx}] {ev['name']}{city}")
+        print("[0] Cambia account (Logout)")
+
+        raw = input("Scegli il numero dell'evento: ").strip()
+        if raw == "0":
+            backend.logout()
+            continue
+        if raw.isdigit() and 1 <= int(raw) <= len(events):
+            chosen = events[int(raw) - 1]
+            print(f"Evento selezionato: {chosen['name']}\n")
+            return chosen
+        print("Selezione non valida, riprova.")

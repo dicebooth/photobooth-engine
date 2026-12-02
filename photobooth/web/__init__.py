@@ -1,7 +1,7 @@
 """
 Mobile web portal package: lets an operator drive the photobooth from a smartphone on the same local network.
+Authenticated via Firebase Auth, with multi-event selection synced with the engine.
 """
-import secrets
 import threading
 
 from photobooth.core.folder_manager import FolderManager
@@ -14,15 +14,15 @@ from photobooth.web.session import WebSession
 from photobooth.web.web_user_interface import WebUserInterface
 
 
-def setup_web_portal(effect_list: list, host: str, port: int, token: str = None, https: bool = True,
+def setup_web_portal(effect_list: list, host: str, port: int, backend=None, https: bool = True,
                      delegate=None, gui=None) -> WebUserInterface:
     """
     Creates the web session, starts the HTTP server and prints connection info on the terminal.
     :param effect_list: available frame names
     :param host: address to bind the server to
     :param port: port to bind the server to
-    :param token: access token, randomly generated if not given
-    :param https: serve the portal over HTTPS with a self-signed certificate (required by the QR scanner camera)
+    :param backend: BackendManager used to verify Firebase ID tokens and list user events
+    :param https: serve the portal over HTTPS with a self-signed certificate
     :param delegate: optional UI adapter which keeps working alongside the portal
     :param gui: optional PhotoboothGUI instance: web answers are routed through it to keep both interfaces in sync
     :return: the UI adapter to give to the Runner
@@ -38,9 +38,8 @@ def setup_web_portal(effect_list: list, host: str, port: int, token: str = None,
 
     threading.Thread(target=check_hardware, daemon=True).start()
 
-    token = token or secrets.token_urlsafe(6)
     cert_files = ensure_certificate(get_lan_ips()) if https else None
-    start_portal_server(session, host, port, token, cert_files)
-    print_connection_info(host, port, token, https)
+    start_portal_server(session, host, port, backend=backend, cert_files=cert_files)
+    print_connection_info(host, port, https)
 
     return WebUserInterface(session, effect_list, delegate=delegate)

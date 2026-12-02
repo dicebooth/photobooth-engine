@@ -1,4 +1,18 @@
+import { signOut } from 'firebase/auth'
+import { auth } from './services/firebase'
+
 export type Phase = 'idle' | 'waiting_shot' | 'approval' | 'copies' | 'processing'
+
+export interface EventItem {
+  id: string
+  name: string
+  slug: string
+  city?: string | null
+  start_time?: string | null
+  end_time?: string | null
+  privacy_consent_enabled?: boolean
+  created_at?: string
+}
 
 export interface EngineState {
   version: number
@@ -7,7 +21,9 @@ export interface EngineState {
   preview: { id: number; kind: 'shot' | 'framed' | null; available: boolean }
   copies: { min: number; max: number; warn: number }
   hardware: { camera: boolean | null; printer: boolean | null }
+  event: EventItem | null
   event_name: string
+  user_email: string | null
 }
 
 export interface GalleryPhoto {
@@ -18,75 +34,70 @@ export interface GalleryPhoto {
 
 export class UnauthorizedError extends Error {}
 
-const TOKEN_KEY = 'photobooth-token'
-
-/**
- * The access token arrives in the QR code URL (?t=...): it is saved and removed from the address bar,
- * so that it is not leaked when the page is shared or bookmarked.
- */
-export function initToken(): string | null {
-  const url = new URL(window.location.href)
-  const fromUrl = url.searchParams.get('t')
-  if (fromUrl) {
-    saveToken(fromUrl)
-    url.searchParams.delete('t')
-    window.history.replaceState(null, '', url.pathname + url.search + url.hash)
-    return fromUrl
-  }
-  try {
-    return localStorage.getItem(TOKEN_KEY)
-  } catch {
-    return null
-  }
-}
-
-export function saveToken(token: string) {
-  try {
-    localStorage.setItem(TOKEN_KEY, token)
-  } catch {
-    // private mode: the token only lives in memory
-  }
-}
-
-export function clearToken() {
-  try {
-    localStorage.removeItem(TOKEN_KEY)
-  } catch {
-    // ignore
-  }
-}
-
 export function withToken(path: string, token: string): string {
   const sep = path.includes('?') ? '&' : '?'
-  return `${path}${sep}t=${encodeURIComponent(token)}`
+  return `${path}${sep}token=${encodeURIComponent(token)}`
 }
 
-async function request<T>(path: string, token: string, init?: RequestInit): Promise<T> {
+async function getFreshToken(forceRefresh = false): Promise<string> {
+  const user = auth.currentUser
+  if (!user) throw new UnauthorizedError()
+  return user.getIdToken(forceRefresh)
+}
+
+async function request<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
+  const token = await getFreshToken(retried)
   const res = await fetch(path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', 'X-Photobooth-Token': token, ...init?.headers },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      ...init?.headers,
+    },
   })
-  if (res.status === 401) throw new UnauthorizedError()
+  if (res.status === 401) {
+    if (!retried && auth.currentUser) {
+      return request<T>(path, init, true)
+    }
+    throw new UnauthorizedError()
+  }
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
   return body as T
 }
 
+export async function logout(): Promise<void> {
+  try {
+    if (auth.currentUser) {
+      await request('/api/logout', { method: 'POST', body: '{}' })
+    }
+  } catch {
+    // proceed with local Firebase signOut even if the engine is unreachable
+  }
+  await signOut(auth)
+}
+
 export const api = {
-  state: (token: string) => request<EngineState>('/api/state', token),
-  gallery: (token: string) => request<{ photos: GalleryPhoto[] }>('/api/gallery', token),
+  state: () => request<EngineState>('/api/state'),
+  userEvents: () => request<{ events: EventItem[] }>('/api/user-events').then((r) => r.events ?? []),
+  selectEvent: (event: EventItem) =>
+    request<{ ok: boolean; event: EventItem }>('/api/event', {
+      method: 'POST',
+      body: JSON.stringify(event),
+    }),
+  gallery: () => request<{ photos: GalleryPhoto[] }>('/api/gallery'),
   /** prints are made in pairs: `pending` photos are waiting for the next one */
-  reprint: (token: string, name: string, copies: number) =>
-    request<{ ok: boolean; pending: number }>('/api/reprint', token, {
+  reprint: (name: string, copies: number) =>
+    request<{ ok: boolean; pending: number }>('/api/reprint', {
       method: 'POST',
       body: JSON.stringify({ name, copies }),
     }),
-  approve: (token: string, accepted: boolean) =>
-    request('/api/approval', token, { method: 'POST', body: JSON.stringify({ accepted }) }),
-  copies: (token: string, copies: number) =>
-    request('/api/copies', token, { method: 'POST', body: JSON.stringify({ copies }) }),
+  approve: (accepted: boolean) =>
+    request('/api/approval', { method: 'POST', body: JSON.stringify({ accepted }) }),
+  copies: (copies: number) =>
+    request('/api/copies', { method: 'POST', body: JSON.stringify({ copies }) }),
   /** undo the photo approval: back from the copies selection to the framed preview */
-  back: (token: string) => request('/api/back', token, { method: 'POST', body: '{}' }),
+  back: () => request('/api/back', { method: 'POST', body: '{}' }),
   previewUrl: (token: string, id: number) => withToken(`/api/preview?id=${id}`, token),
   galleryUrl: (token: string, photo: GalleryPhoto, thumb: boolean) =>
     withToken(`/api/gallery/${encodeURIComponent(photo.name)}?v=${photo.version}${thumb ? '&thumb=1' : ''}`, token),

@@ -1,9 +1,16 @@
 import os
+import re
 import shutil
 import yaml
 
 from photobooth.settings_manager import Settings
 from photobooth import utils
+
+
+def sanitize_event_folder(event_key: str) -> str:
+    """Turn an event slug or id into a safe single directory/file prefix."""
+    cleaned = re.sub(r'[^A-Za-z0-9._-]+', '_', (event_key or '').strip()).strip('._-')
+    return cleaned or 'default'
 
 # FOLDERS EXPLANATION
 #
@@ -22,14 +29,23 @@ It ensures the consistency of the folders and provides methods to get the paths 
 
 class FolderManager:
 
-    def __init__(self, main_folder_path: str):
+    def __init__(self, main_folder_path: str, event_folder: str = None):
+        from photobooth.consts import TEMP_DATA_PATH
+
         self._main_folder_path = main_folder_path
+        self._event_folder = sanitize_event_folder(event_folder) if event_folder else None
         # now the paths of all the sub-folders
         user_data_path = os.path.join(main_folder_path, 'user_data')
-        self._current_folder_path = os.path.join(user_data_path, 'current')
-        self._originals_folder_path = os.path.join(user_data_path, 'originals')
-        self._output_folder_path = os.path.join(user_data_path, 'output')
-        self._framed_photos_folder_path = os.path.join(user_data_path, 'framed')
+        self._event_root_path = (
+            os.path.join(user_data_path, self._event_folder) if self._event_folder else user_data_path
+        )
+        self._current_folder_path = os.path.join(self._event_root_path, 'current')
+        self._originals_folder_path = os.path.join(self._event_root_path, 'originals')
+        self._output_folder_path = os.path.join(self._event_root_path, 'output')
+        self._framed_photos_folder_path = os.path.join(self._event_root_path, 'framed')
+        self._temp_data_path = (
+            os.path.join(self._event_root_path, 'temp_data.yaml') if self._event_folder else TEMP_DATA_PATH
+        )
 
         # then we check the folders consistency
         self._folder_consistency_assurance()
@@ -42,12 +58,15 @@ class FolderManager:
 
         # if the sub-folders are missing, they will be created
         user_data_path = os.path.join(self._main_folder_path, 'user_data')
-        folder_list = [self._main_folder_path, user_data_path, self._current_folder_path,
+        folder_list = [self._main_folder_path, user_data_path, self._event_root_path, self._current_folder_path,
                        self._originals_folder_path, self._output_folder_path, self._framed_photos_folder_path]
         for folder in folder_list:
             if not os.path.exists(folder):
-                os.makedirs(folder)
+                os.makedirs(folder, exist_ok=True)
                 os.chmod(folder, 0o777)
+
+    def get_temp_data_path(self) -> str:
+        return self._temp_data_path
 
     def get_current_path(self) -> str:
         """
@@ -107,13 +126,18 @@ It provides methods to get the photo name according to the convention and to inc
 
 class FileNaming:
 
-    def __init__(self):
+    def __init__(self, temp_data_path: str = None, event_name: str = None, current_folder_path: str = None):
         from photobooth.consts import TEMP_DATA_PATH
-        self._temp_data_path = TEMP_DATA_PATH
+        self._temp_data_path = temp_data_path or TEMP_DATA_PATH
+        self._event_name = sanitize_event_folder(event_name) if event_name else None
+        self._current_folder_path = current_folder_path
         self._settings = Settings()
         self._ensure_file_exists()
 
     def _ensure_file_exists(self):
+        parent = os.path.dirname(self._temp_data_path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
         if not os.path.exists(self._temp_data_path):
             with open(self._temp_data_path, 'w') as f:
                 yaml.dump({'photos': [], 'edits': [], 'session': '0000'}, f, default_flow_style=False,
@@ -131,10 +155,11 @@ class FileNaming:
 
         session_number = yaml_dict["session"]
 
-        folder = FolderManager(self._settings.get_main_folder_path())
-        photo_number = utils.get_string_from_photo_number(len(os.listdir(folder.get_current_path())) + 1)
+        current_dir = self._current_folder_path or FolderManager(self._settings.get_main_folder_path()).get_current_path()
+        photo_number = utils.get_string_from_photo_number(len(os.listdir(current_dir)) + 1)
+        prefix = self._event_name or sanitize_event_folder(self._settings.get_event_name() or 'event')
 
-        return f"{self._settings.get_event_name()}_{utils.get_string_from_session_number(int(session_number) + 1)}_{photo_number}.jpg"
+        return f"{prefix}_{utils.get_string_from_session_number(int(session_number) + 1)}_{photo_number}.jpg"
 
     def increment_session_number(self):
         """

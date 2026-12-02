@@ -534,9 +534,17 @@ h2 {
   text-align: center;
 }
 
-/* ---------- token screen ---------- */
+/* ---------- auth & events screens ---------- */
 
-.token-screen {
+.header-event-btn {
+  border: 0;
+  padding: 4px 8px 4px 0;
+  background: none;
+  text-align: left;
+  min-width: 0;
+}
+
+.auth-screen {
   min-height: 100dvh;
   max-width: 420px;
   margin: 0 auto;
@@ -549,98 +557,155 @@ h2 {
   text-align: center;
 }
 
-.token-screen form {
+.auth-form {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  text-align: left;
 }
 
-.token-screen input {
-  height: 52px;
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.auth-field input {
+  height: 48px;
   padding: 0 14px;
   border: 1px solid var(--surface-2);
   border-radius: 12px;
   background: var(--surface);
   color: var(--text);
   font-size: 16px;
-  text-align: center;
 }
 
-.link-button {
-  border: 0;
-  background: none;
-  color: var(--accent);
-  text-decoration: underline;
+.events-screen {
+  min-height: 100dvh;
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 
-.scan-button {
-  width: 100%;
-  display: inline-flex;
+.events-header {
+  display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(14px + var(--safe-top)) 16px 14px;
+  background: var(--bg-deep);
+}
+
+.events-header h1 {
+  font-size: 20px;
+}
+
+.events-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.events-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-compact {
+  border: 1px solid var(--surface-2);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.events-body {
+  flex: 1;
+  padding: 16px;
+  padding-bottom: calc(20px + var(--safe-bottom));
+}
+
+.events-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
-.divider {
+.event-card {
   width: 100%;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  color: var(--text-muted);
+  padding: 16px;
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+}
+
+.event-card-active {
+  border-color: var(--print);
+}
+
+.event-card:disabled {
+  opacity: 0.6;
+}
+
+.event-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.event-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.event-meta {
   font-size: 13px;
+  color: var(--text-muted);
 }
 
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--surface-2);
-}
-
-/* ---------- live QR scanner ---------- */
-
-.scanner {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
+.event-card-right {
   display: flex;
   align-items: center;
-  justify-content: center;
-  background: #000;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
-.scanner-view {
-  width: 100%;
-  max-height: 100%;
+.event-status-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
 }
 
-.scanner-hint {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: calc(32px + var(--safe-bottom));
-  margin: 0;
-  text-align: center;
-  font-size: 15px;
-  text-shadow: 0 1px 4px #000;
+.event-status-upcoming {
+  background: rgb(2 136 209 / 0.2);
+  color: #81d4fa;
 }
 
-.scanner-close {
-  position: absolute;
-  z-index: 1;
-  top: calc(12px + var(--safe-top));
-  right: 16px;
+.event-status-ongoing {
+  background: rgb(46 125 50 / 0.25);
+  color: #a5d6a7;
 }
 
-.small {
-  margin: -4px 0 0;
-  font-size: 13px;
+.event-status-ended {
+  background: rgb(160 160 176 / 0.18);
+  color: var(--text-muted);
 }
 
-code {
-  font-family: ui-monospace, Menlo, monospace;
-  font-size: 0.95em;
-  color: var(--text);
+.event-arrow {
+  font-size: 18px;
+  color: var(--text-muted);
 }

@@ -18,7 +18,7 @@ export function Gallery({ token, limits, refreshKey, onClose }: Props) {
 
   useEffect(() => {
     api
-      .gallery(token)
+      .gallery()
       .then((res) => setPhotos(res.photos))
       .catch(() => setPhotos([]))
   }, [token, refreshKey])
@@ -94,7 +94,7 @@ function PhotoViewer({ token, limits, photo, hasNewer, hasOlder, onNavigate, onC
     vibrate()
     setStatus({ kind: 'sending' })
     try {
-      const res = await api.reprint(token, photo.name, copies)
+      const res = await api.reprint(photo.name, copies)
       setReprinting(false)
       setStatus({
         kind: 'done',

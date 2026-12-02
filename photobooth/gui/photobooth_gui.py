@@ -41,6 +41,10 @@ class PhotoboothGUI:
         self.printer_connected = False
         self.current_photo_path = None
         self._photo_image_ref = None
+        self._auth_dialog = None
+        self._on_switch_event_cb = None
+        self._on_logout_cb = None
+        self._framed_dir = None
 
         # Carousel photo gallery list: stores items as (image_or_path, thumbnail_photo_ref)
         self.gallery_items = []
@@ -56,15 +60,17 @@ class PhotoboothGUI:
         # Start background hardware status checker
         self._start_status_checker()
 
-        # Load existing framed photos from user_data/framed folder
-        self._load_existing_framed_photos()
-
-    def _load_existing_framed_photos(self):
+    def _load_existing_framed_photos(self, framed_dir: str = None):
         try:
-            from photobooth.core.folder_manager import FolderManager
-            folder_mgr = FolderManager(self._settings.get_main_folder_path())
-            framed_dir = folder_mgr.get_framed_photos_path()
-            if os.path.exists(framed_dir):
+            if framed_dir is None:
+                from photobooth.core.folder_manager import FolderManager
+                folder_mgr = FolderManager(self._settings.get_main_folder_path())
+                framed_dir = folder_mgr.get_framed_photos_path()
+            self._framed_dir = framed_dir
+            self.gallery_items.clear()
+            self.selected_item_index = None
+            self._rebuild_carousel_widgets()
+            if framed_dir and os.path.exists(framed_dir):
                 files = [f for f in os.listdir(framed_dir) if f.lower().endswith(('.jpg', '.jpeg', '.png'))]
                 import re
                 def natural_sort_key(s):
@@ -77,6 +83,156 @@ class PhotoboothGUI:
                     self.add_photo_to_carousel(full_p)
         except Exception as e:
             print(f"Error loading existing framed photos into carousel: {e}")
+
+    def set_auth_callbacks(self, on_switch_event=None, on_logout=None):
+        self._on_switch_event_cb = on_switch_event
+        self._on_logout_cb = on_logout
+
+    def set_event_context(self, event: dict = None, framed_dir: str = None):
+        """Thread-safe update of the active event title and carousel folder."""
+        def _apply():
+            if event:
+                self.title_lbl.config(text=f"PHOTOBOOTH ENGINE · {event.get('name', '')}")
+                self.root.title(f"Photobooth Engine - {event.get('name', '')}")
+                self._load_existing_framed_photos(framed_dir)
+                if self._auth_dialog is not None and self._auth_dialog.winfo_exists():
+                    self._auth_dialog.destroy()
+                    self._auth_dialog = None
+            else:
+                self.title_lbl.config(text="PHOTOBOOTH ENGINE")
+                self.root.title("Photobooth Engine")
+                self.gallery_items.clear()
+                self.selected_item_index = None
+                self._rebuild_carousel_widgets()
+        self.root.after(0, _apply)
+
+    def open_auth_dialog(self, backend, on_event_selected, on_logout=None):
+        """Show modal Firebase Login + Event Selection dialog on the Tkinter main thread."""
+        if self._auth_dialog is not None and self._auth_dialog.winfo_exists():
+            self._auth_dialog.lift()
+            return
+
+        dlg = tk.Toplevel(self.root)
+        dlg.title("Accesso e Selezione Evento")
+        dlg.geometry("460x480")
+        dlg.configure(bg="#1E1E24")
+        dlg.transient(self.root)
+        dlg.grab_set()
+        self._auth_dialog = dlg
+
+        container = ttk.Frame(dlg, style="Main.TFrame", padding=20)
+        container.pack(fill=tk.BOTH, expand=True)
+
+        def _clear():
+            for w in container.winfo_children():
+                w.destroy()
+
+        def _show_login(error_msg: str = ""):
+            _clear()
+            ttk.Label(container, text="Login Firebase", style="Section.TLabel", background="#1E1E24").pack(anchor=tk.W, pady=(0, 14))
+
+            ttk.Label(container, text="Email", style="Sidebar.TLabel", background="#1E1E24").pack(anchor=tk.W)
+            email_var = tk.StringVar()
+            email_entry = ttk.Entry(container, textvariable=email_var)
+            email_entry.pack(fill=tk.X, pady=(4, 12))
+
+            ttk.Label(container, text="Password", style="Sidebar.TLabel", background="#1E1E24").pack(anchor=tk.W)
+            pwd_var = tk.StringVar()
+            pwd_entry = ttk.Entry(container, textvariable=pwd_var, show="*")
+            pwd_entry.pack(fill=tk.X, pady=(4, 14))
+
+            err_lbl = ttk.Label(container, text=error_msg, foreground="#EF5350", background="#1E1E24")
+            err_lbl.pack(anchor=tk.W, pady=(0, 10))
+
+            submit_btn = ttk.Button(container, text="Accedi", style="Print.TButton")
+            submit_btn.pack(fill=tk.X, ipady=6)
+
+            def _do_login(_event=None):
+                email = email_var.get().strip()
+                pwd = pwd_var.get()
+                if not email or not pwd:
+                    err_lbl.config(text="Inserisci email e password.")
+                    return
+                submit_btn.config(state=tk.DISABLED, text="Accesso in corso...")
+                err_lbl.config(text="")
+
+                def _worker():
+                    try:
+                        backend.sign_in(email, pwd)
+                        dlg.after(0, _show_events)
+                    except Exception as exc:
+                        dlg.after(0, lambda m=str(exc): _show_login(f"Autenticazione fallita: {m}"))
+
+                threading.Thread(target=_worker, daemon=True).start()
+
+            submit_btn.config(command=_do_login)
+            pwd_entry.bind("<Return>", _do_login)
+            email_entry.focus_set()
+
+        def _show_events():
+            _clear()
+            top = ttk.Frame(container, style="Main.TFrame")
+            top.pack(fill=tk.X, pady=(0, 12))
+            ttk.Label(top, text="Seleziona Evento", style="Section.TLabel", background="#1E1E24").pack(side=tk.LEFT)
+
+            def _do_logout():
+                backend.logout()
+                if on_logout:
+                    on_logout()
+                _show_login()
+
+            ttk.Button(top, text="Esci", command=_do_logout).pack(side=tk.RIGHT)
+            status_lbl = ttk.Label(container, text="Caricamento eventi...", style="Sidebar.TLabel", background="#1E1E24")
+            status_lbl.pack(anchor=tk.W, pady=(0, 8))
+
+            list_frame = ttk.Frame(container, style="Main.TFrame")
+            list_frame.pack(fill=tk.BOTH, expand=True)
+
+            def _render_events(events, error_msg=None):
+                if not dlg.winfo_exists():
+                    return
+                for w in list_frame.winfo_children():
+                    w.destroy()
+                if error_msg:
+                    status_lbl.config(text=f"Errore: {error_msg}", foreground="#EF5350")
+                    ttk.Button(list_frame, text="Riprova", command=_show_events).pack(pady=8)
+                    return
+                if not events:
+                    status_lbl.config(text="Nessun evento disponibile per questo account.")
+                    ttk.Button(list_frame, text="Ricarica", command=_show_events).pack(pady=8)
+                    return
+
+                status_lbl.config(text=f"Account: {backend.user_email or ''}", foreground="#B0B0C0")
+                for ev in events:
+                    city = f" · {ev['city']}" if ev.get("city") else ""
+                    label = f"{ev['name']}{city}"
+                    btn = ttk.Button(
+                        list_frame,
+                        text=label,
+                        style="Print.TButton",
+                        command=lambda chosen=ev: _select(chosen),
+                    )
+                    btn.pack(fill=tk.X, pady=4, ipady=6)
+
+            def _select(ev):
+                if dlg.winfo_exists():
+                    dlg.destroy()
+                self._auth_dialog = None
+                on_event_selected(ev)
+
+            def _fetch():
+                try:
+                    evs = backend.get_events()
+                    dlg.after(0, lambda: _render_events(evs))
+                except Exception as exc:
+                    dlg.after(0, lambda m=str(exc): _render_events([], error_msg=m))
+
+            threading.Thread(target=_fetch, daemon=True).start()
+
+        if backend.is_authenticated:
+            _show_events()
+        else:
+            _show_login()
 
 
     def _setup_styles(self):
@@ -107,11 +263,23 @@ class PhotoboothGUI:
         header = ttk.Frame(self.root, style="Header.TFrame", padding=(16, 12))
         header.pack(side=tk.TOP, fill=tk.X)
 
-        title_lbl = ttk.Label(header, text="PHOTOBOOTH ENGINE", style="Title.TLabel")
-        title_lbl.pack(side=tk.LEFT)
+        self.title_lbl = ttk.Label(header, text="PHOTOBOOTH ENGINE", style="Title.TLabel")
+        self.title_lbl.pack(side=tk.LEFT)
 
         indicators_frame = ttk.Frame(header, style="Header.TFrame")
         indicators_frame.pack(side=tk.RIGHT)
+
+        ttk.Button(
+            indicators_frame,
+            text="Cambia evento",
+            command=lambda: self._on_switch_event_cb() if self._on_switch_event_cb else None,
+        ).pack(side=tk.LEFT, padx=(0, 8))
+
+        ttk.Button(
+            indicators_frame,
+            text="Logout",
+            command=lambda: self._on_logout_cb() if self._on_logout_cb else None,
+        ).pack(side=tk.LEFT, padx=(0, 16))
 
         # Camera Indicator
         self.cam_indicator = tk.Canvas(indicators_frame, width=16, height=16, bg="#121216", highlightthickness=0)

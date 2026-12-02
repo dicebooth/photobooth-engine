@@ -24,26 +24,33 @@ It provides methods to manage the life cycle of camera, editing and printing.
 
 class Runner:
 
-    def __init__(self, gui_adapter=None):
+    def __init__(self, gui_adapter=None, backend: BackendManager = None, active_event: dict = None):
         """
         Constructor method.
         """
 
         self._settings = Settings()
         self._print_size = self._settings.get_print_size()
+        self._active_event = None
+        self._event_ready = threading.Event()
+        self._event_lock = threading.Lock()
+        self._event_change_callbacks = []
+
         self._folders = FolderManager(self._settings.get_main_folder_path())
         self._camera = PhotoManager()
         self._editor = Tailor(self._print_size)
-        self._queue = QueueManager(self._print_size)
+        self._queue = QueueManager(self._print_size, queue_path=self._folders.get_temp_data_path())
         self._continue = True
-        self._file_naming = FileNaming()
+        self._file_naming = FileNaming(
+            temp_data_path=self._folders.get_temp_data_path(),
+            current_folder_path=self._folders.get_current_path(),
+        )
         self._assets = AssetManager()
         if gui_adapter is not None:
             self._ui = gui_adapter
         else:
             self._ui = UserInterface(self._assets.get_corners_names())
         self._frame_chooser = FrameChooser(ui_adapter=self._ui)
-
 
         # if in asset only one corner is present,
         # there is no need to ask the user every time which one apply
@@ -52,9 +59,62 @@ class Runner:
                                 print_size=self._print_size, mock=self._settings.get_mock_printer(),
                                 enable_hotfolder=self._settings.get_enable_hotfolder(),
                                 hotfolder_path=self._settings.get_printer_hotfolder_path())
-        self._backend = BackendManager(self._settings.get_backend_url(), self._settings.get_client_secret())
+        self._backend = backend or BackendManager(
+            self._settings.get_backend_url(),
+            self._settings.get_firebase_api_key(),
+            self._settings.get_firebase_auth_emulator_host(),
+        )
         # the print queue is shared between the main loop and reprints requested by the web portal
         self._print_lock = threading.Lock()
+
+        if active_event is not None:
+            self.set_event(active_event)
+
+    @property
+    def backend(self) -> BackendManager:
+        return self._backend
+
+    @property
+    def active_event(self):
+        return self._active_event
+
+    def on_event_change(self, callback):
+        """Register callback(event_dict_or_none, folder_manager) invoked whenever the active event changes."""
+        self._event_change_callbacks.append(callback)
+
+    def set_event(self, event: dict = None):
+        """
+        Switch the active event: isolates local folders, session counter, print queue and backend upload target.
+        Passing None clears the active event so the capture loop pauses until a new event is chosen.
+        """
+        with self._event_lock, self._print_lock:
+            self._active_event = dict(event) if event else None
+            self._backend.set_event(self._active_event)
+            if self._active_event:
+                event_key = self._active_event.get("slug") or str(self._active_event["id"])
+                self._folders = FolderManager(self._settings.get_main_folder_path(), event_folder=event_key)
+                self._file_naming = FileNaming(
+                    temp_data_path=self._folders.get_temp_data_path(),
+                    event_name=event_key,
+                    current_folder_path=self._folders.get_current_path(),
+                )
+                self._queue = QueueManager(self._print_size, queue_path=self._folders.get_temp_data_path())
+                self._queue.load_queue()
+                self._event_ready.set()
+            else:
+                self._event_ready.clear()
+
+        for cb in list(self._event_change_callbacks):
+            try:
+                cb(self._active_event, self._folders)
+            except Exception as exc:
+                print(f"Error in event change callback: {exc}")
+
+    def wait_for_event(self) -> bool:
+        """Block until an event is selected or the engine stops."""
+        while self._continue and not self._event_ready.is_set():
+            self._event_ready.wait(timeout=0.5)
+        return self._continue and self._event_ready.is_set()
 
     def prepare(self):
         """
@@ -83,7 +143,12 @@ class Runner:
         At the end if there are 2 or more photos in the printing queue the printing process starts.
         """
 
-        disaster_has_happened = resume_old_session(self._folders.get_current_path(), self._ui)
+        if not self.wait_for_event():
+            return
+
+        disaster_has_happened = resume_old_session(
+            self._folders.get_current_path(), self._ui, folder_manager=self._folders
+        )
         photo_path = ''
         if isinstance(disaster_has_happened, str):
             photo_path = disaster_has_happened

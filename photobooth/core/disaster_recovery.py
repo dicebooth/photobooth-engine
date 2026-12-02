@@ -4,7 +4,7 @@ from photobooth.user_interaction import UserInterface
 import os
 
 
-def resume_old_session(current_path, ui_adapter=None):
+def resume_old_session(current_path, ui_adapter=None, folder_manager=None):
     """
     This method implements disaster recovery procedure.
     If in the current folder there are some photos, the user is asked if they want to resume the old session.
@@ -55,7 +55,7 @@ def resume_old_session(current_path, ui_adapter=None):
         if accepted:
             return photo_to_recover
         else:
-            folder = FolderManager(settings.get_main_folder_path())
+            folder = folder_manager or FolderManager(settings.get_main_folder_path())
             folder.clean_current_path('')
             return False
 

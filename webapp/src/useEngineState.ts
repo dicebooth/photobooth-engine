@@ -6,17 +6,17 @@ export type Connection = 'connecting' | 'online' | 'offline' | 'unauthorized'
 const RETRY_MS = 2000
 
 /**
- * Keeps the engine state in sync through Server-Sent Events.
- * EventSource does not expose HTTP status codes, so the token is validated with a plain request
- * before opening the stream and again whenever the stream is closed for good (e.g. engine restarted
- * with a new token).
+ * Keeps the engine state in sync through Server-Sent Events using the current Firebase ID token.
  */
 export function useEngineState(token: string | null) {
   const [state, setState] = useState<EngineState | null>(null)
   const [connection, setConnection] = useState<Connection>('connecting')
 
   useEffect(() => {
-    if (!token) return
+    if (!token) {
+      setState(null)
+      return
+    }
     let source: EventSource | null = null
     let retryTimer: number | undefined
     let cancelled = false
@@ -27,7 +27,7 @@ export function useEngineState(token: string | null) {
 
     const connect = async () => {
       try {
-        const initial = await api.state(token)
+        const initial = await api.state()
         if (cancelled) return
         setState(initial)
       } catch (err) {
@@ -49,7 +49,6 @@ export function useEngineState(token: string | null) {
       }
       source.onerror = () => {
         setConnection('offline')
-        // CONNECTING means the browser is retrying on its own, CLOSED means it gave up
         if (source?.readyState === EventSource.CLOSED) {
           source.close()
           scheduleRetry()

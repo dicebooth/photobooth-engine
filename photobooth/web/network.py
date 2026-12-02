@@ -59,18 +59,17 @@ def get_lan_ips() -> list:
     return candidates or ["127.0.0.1"]
 
 
-def print_connection_info(host: str, port: int, token: str, https: bool):
+def print_connection_info(host: str, port: int, https: bool):
     """
     Method which prints the portal address and, if the qrcode package is installed, a QR code to scan with the smartphone.
     :param host: address the server is bound to
     :param port: server port
-    :param token: access token required by the portal API
     :param https: whether the portal is served over HTTPS
     """
 
     ips = get_lan_ips() if host in ("0.0.0.0", "") else [host]
     ip = ips[0]
-    url = f"{'https' if https else 'http'}://{ip}:{port}/?t={token}"
+    url = f"{'https' if https else 'http'}://{ip}:{port}/"
 
     lines = [
         "WEB PORTAL ATTIVO",
@@ -79,7 +78,6 @@ def print_connection_info(host: str, port: int, token: str, https: bool):
         "",
         f"  IP:     {ip}",
         f"  Porta:  {port}",
-        f"  Token:  {token}",
         f"  Host:   {socket.gethostname()}",
     ]
     if len(ips) > 1:

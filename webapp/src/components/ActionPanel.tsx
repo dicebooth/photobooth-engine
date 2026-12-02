@@ -4,7 +4,6 @@ import { CopiesPicker } from './CopiesPicker'
 
 interface Props {
   state: EngineState
-  token: string
   disabled: boolean
 }
 
@@ -12,7 +11,7 @@ export function vibrate() {
   navigator.vibrate?.(25)
 }
 
-export function ActionPanel({ state, token, disabled }: Props) {
+export function ActionPanel({ state, disabled }: Props) {
   const { phase } = state
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -43,10 +42,10 @@ export function ActionPanel({ state, token, disabled }: Props) {
 
       {phase === 'approval' && (
         <div className="panel-row">
-          <button className="btn btn-reject" disabled={locked} onClick={() => send(() => api.approve(token, false))}>
+          <button className="btn btn-reject" disabled={locked} onClick={() => send(() => api.approve(false))}>
             ✕ Scarta
           </button>
-          <button className="btn btn-approve" disabled={locked} onClick={() => send(() => api.approve(token, true))}>
+          <button className="btn btn-approve" disabled={locked} onClick={() => send(() => api.approve(true))}>
             ✓ Approva
           </button>
         </div>
@@ -57,12 +56,12 @@ export function ActionPanel({ state, token, disabled }: Props) {
           limits={state.copies}
           disabled={locked}
           resetKey={state.preview.id}
-          onConfirm={(copies) => send(() => api.copies(token, copies))}
+          onConfirm={(copies) => send(() => api.copies(copies))}
           secondaryAction={
             <button
               className="btn btn-secondary btn-back"
               disabled={locked}
-              onClick={() => send(() => api.back(token))}
+              onClick={() => send(() => api.back())}
               aria-label="Annulla la conferma e torna all'anteprima"
             >
               ↩ Indietro

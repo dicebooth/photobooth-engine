@@ -73,9 +73,13 @@ cp settings-example.yaml settings.yaml
 Update `settings.yaml` with your event and environment details:
 
 ```yaml
-# Folder and Event Settings
+# Folder Settings
 main_folder_path: "/path/to/photobooth_storage"
-event_name: "TechConference2026"
+
+# Backend & Firebase Auth Settings
+backend: "http://localhost:8000"
+firebase_api_key: "your_firebase_web_api_key"
+firebase_auth_emulator_host: "" # e.g. localhost:9099 for local emulator
 
 # Camera & Capture Mode
 cam_name: "Canon EOS Rebel T6" # Match exact output from 'gphoto2 --auto-detect'
@@ -132,15 +136,14 @@ Reprints use the framed photo as it is in `user_data/framed/`. Prints are made i
    ```bash
    python3 photobooth/main.py --web
    ```
-   The terminal shows the portal address (IP and port) and a QR code to scan with the smartphone. The URL contains an access token, randomly generated at every start.
+   The terminal shows the portal address (IP and port) and a QR code to scan with the smartphone. Access is protected via Firebase Auth (configure `webapp/.env` from `webapp/.env.example`), followed by multi-event selection synced with the engine.
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--web` | off | Start the web portal |
 | `--web-port` | `8080` | Portal port |
 | `--web-host` | `0.0.0.0` | Address the portal binds to |
-| `--web-token` | random | Fixed access token (useful to keep the same QR code across restarts) |
-| `--web-http` | off | Serve plain HTTP instead of HTTPS (disables the QR scanner camera) |
+| `--web-http` | off | Serve plain HTTP instead of HTTPS |
 
 If the page is opened without the token (e.g. from a bookmark or a home screen shortcut), the access screen offers a **Scansiona QR** button with a live in-page scanner (`@yudiel/react-qr-scanner`, decoder bundled so it works without internet).
 

@@ -9,14 +9,17 @@ It provides methods to add photos and edits to the queues, check if the photo qu
 
 class QueueManager:
 
-    def __init__(self, print_size=None):
+    def __init__(self, print_size=None, queue_path: str = None):
         from photobooth.consts import DEFAULT_PRINT_SIZE, TEMP_DATA_PATH
         self._print_size = print_size or DEFAULT_PRINT_SIZE
-        self._queue_path = TEMP_DATA_PATH
+        self._queue_path = queue_path or TEMP_DATA_PATH
         self._dict = {'photos': [], 'edits': []}
         self._ensure_file_exists()
 
     def _ensure_file_exists(self):
+        parent = os.path.dirname(self._queue_path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
         if not os.path.exists(self._queue_path):
             with open(self._queue_path, 'w') as f:
                 yaml.dump({'photos': [], 'edits': [], 'session': '0000'}, f, default_flow_style=False,

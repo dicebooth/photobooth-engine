@@ -28,6 +28,15 @@ class WebUserInterface:
         """
         self._session.set_reprint_handler(handler)
 
+    def set_event_select_handler(self, handler):
+        self._session.set_event_select_handler(handler)
+
+    def set_logout_handler(self, handler):
+        self._session.set_logout_handler(handler)
+
+    def set_event_context(self, event: dict = None, framed_photos_path: str = None):
+        self._session.set_event_context(event, framed_photos_path=framed_photos_path)
+
     def confirm_shot(self, photo_path, os_platform) -> bool:
         return self._ask_approval(photo_path, "shot",
                                   lambda: self._delegate.confirm_shot(photo_path, os_platform))

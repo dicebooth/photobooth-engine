@@ -1,38 +1,97 @@
 """
 HTTP server of the mobile web portal.
 It exposes a small JSON API (plus a Server-Sent Events stream) and serves the React build from webapp/dist.
-Only the standard library is used, so no extra web framework is required on the photobooth machine.
+All /api/* endpoints are authenticated with Firebase Auth ID tokens (verified against the backend).
 """
-import hmac
 import json
 import mimetypes
 import os
 import ssl
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs, unquote
+from urllib.parse import parse_qs, unquote, urlparse
 
-from photobooth.web.session import WebSession, PHASE_APPROVAL, PHASE_COPIES
+from photobooth.web.session import PHASE_APPROVAL, PHASE_COPIES, WebSession
 
 WEBAPP_DIST_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'webapp', 'dist'))
 SSE_KEEPALIVE_SEC = 15
-MAX_BODY_BYTES = 4096
+MAX_BODY_BYTES = 8192
 SOCKET_TIMEOUT_SEC = 30
+TOKEN_CACHE_TTL_SEC = 300
 
 # A phone closing the tab, locking the screen or switching network drops the connection abruptly:
 # over TLS this surfaces as SSLEOFError (no close_notify), over plain HTTP as BrokenPipe/ConnectionReset.
 CLIENT_DISCONNECT_ERRORS = (ConnectionError, TimeoutError, ssl.SSLError)
 
 
+class _TokenCache:
+    """Short-lived in-memory cache of verified Firebase ID tokens to avoid hitting the backend on every request."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._entries = {}
+
+    def get(self, token: str):
+        now = time.time()
+        with self._lock:
+            entry = self._entries.get(token)
+            if not entry:
+                return None
+            claims, expires_at = entry
+            if now >= expires_at:
+                del self._entries[token]
+                return None
+            return claims
+
+    def put(self, token: str, claims: dict):
+        now = time.time()
+        jwt_exp = claims.get("exp")
+        expires_at = min(now + TOKEN_CACHE_TTL_SEC, float(jwt_exp)) if jwt_exp else now + TOKEN_CACHE_TTL_SEC
+        with self._lock:
+            self._entries[token] = (claims, expires_at)
+
+    def drop(self, token: str):
+        with self._lock:
+            self._entries.pop(token, None)
+
+
 class PortalServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, session: WebSession, token: str, ssl_context: ssl.SSLContext = None):
+    def __init__(self, address, session: WebSession, backend=None, ssl_context: ssl.SSLContext = None,
+                 token_verifier=None):
         super().__init__(address, PortalRequestHandler)
         self.session = session
-        self.token = token
+        self.backend = backend
+        self.token_verifier = token_verifier
+        self.token_cache = _TokenCache()
         self.ssl_context = ssl_context
+
+    def verify_firebase_token(self, token: str):
+        if not token:
+            return None
+        cached = self.token_cache.get(token)
+        if cached is not None:
+            return cached
+
+        verifier = self.token_verifier or (self.backend.verify_token if self.backend is not None else None)
+        if verifier is None:
+            return None
+        try:
+            claims = verifier(token)
+        except Exception:
+            return None
+        if not claims:
+            return None
+
+        self.token_cache.put(token, claims)
+        if self.backend is not None:
+            self.backend.set_id_token(token, user_email=claims.get("email"), user_uid=claims.get("uid"))
+        if claims.get("email"):
+            self.session.set_user_email(claims["email"])
+        return claims
 
     def finish_request(self, request, client_address):
         # the TLS handshake runs in the per-connection thread, so a slow client never blocks accept()
@@ -54,7 +113,6 @@ class PortalServer(ThreadingHTTPServer):
             # wrap_socket detached the original socket, so socketserver can no longer close it
             tls_request.close()
 
-
     def handle_error(self, request, client_address):
         # client disconnections are routine, only unexpected errors deserve a traceback on the terminal
         if isinstance(sys.exc_info()[1], CLIENT_DISCONNECT_ERRORS):
@@ -74,13 +132,17 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
         if not path.startswith('/api/'):
             self._serve_static(path)
             return
-        if not self._is_authorized(url):
+
+        token = self._extract_token(url)
+        if not self.server.verify_firebase_token(token):
             self._send_json(401, {"error": "unauthorized"})
             return
 
         session = self.server.session
         if path == '/api/state':
             self._send_json(200, session.snapshot())
+        elif path == '/api/user-events':
+            self._handle_user_events(token)
         elif path == '/api/events':
             self._stream_events()
         elif path == '/api/preview':
@@ -104,7 +166,8 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urlparse(self.path)
-        if not self._is_authorized(url):
+        token = self._extract_token(url)
+        if not self.server.verify_firebase_token(token):
             self._send_json(401, {"error": "unauthorized"})
             return
 
@@ -114,7 +177,15 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
             return
 
         session = self.server.session
-        if url.path == '/api/approval':
+        if url.path == '/api/event':
+            self._handle_select_event(body)
+            return
+        elif url.path == '/api/logout':
+            self.server.token_cache.drop(token)
+            session.logout()
+            self._send_json(200, {"ok": True})
+            return
+        elif url.path == '/api/approval':
             accepted = body.get('accepted')
             if not isinstance(accepted, bool):
                 self._send_json(400, {"error": "'accepted' must be a boolean"})
@@ -143,6 +214,34 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
             self._send_json(409, {"error": "the engine is not waiting for this answer"})
 
     # ---------- handlers ----------
+
+    def _handle_user_events(self, token: str):
+        if self.server.backend is None:
+            self._send_json(200, {"events": []})
+            return
+        try:
+            events = self.server.backend.get_events(id_token=token)
+        except Exception as e:
+            self._send_json(502, {"error": f"impossibile caricare gli eventi: {e}"})
+            return
+        self._send_json(200, {"events": events})
+
+    def _handle_select_event(self, body: dict):
+        event_id = body.get("id")
+        event_name = body.get("name")
+        if not event_id or not event_name:
+            self._send_json(400, {"error": "'id' and 'name' are required"})
+            return
+        event = {
+            "id": str(event_id),
+            "name": str(event_name),
+            "slug": str(body.get("slug") or event_id),
+            "city": body.get("city"),
+            "start_time": body.get("start_time"),
+            "end_time": body.get("end_time"),
+        }
+        self.server.session.select_event(event)
+        self._send_json(200, {"ok": True, "event": event})
 
     def _handle_reprint(self, body: dict):
         session = self.server.session
@@ -211,14 +310,18 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
 
     # ---------- helpers ----------
 
-    def _is_authorized(self, url) -> bool:
-        token = self.headers.get('X-Photobooth-Token') or parse_qs(url.query).get('t', [''])[0]
-        return hmac.compare_digest(token.encode(), self.server.token.encode())
+    def _extract_token(self, url) -> str:
+        auth = self.headers.get('Authorization', '')
+        if auth.lower().startswith('bearer '):
+            return auth[7:].strip()
+        return parse_qs(url.query).get('token', [''])[0].strip()
 
     def _read_json(self):
         try:
             length = int(self.headers.get('Content-Length', 0))
-            if length <= 0 or length > MAX_BODY_BYTES:
+            if length == 0:
+                return {}
+            if length < 0 or length > MAX_BODY_BYTES:
                 return None
             body = json.loads(self.rfile.read(length))
             return body if isinstance(body, dict) else None
@@ -242,16 +345,20 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
         pass
 
 
-def start_portal_server(session: WebSession, host: str, port: int, token: str, cert_files: tuple = None) -> PortalServer:
+def start_portal_server(session: WebSession, host: str, port: int, backend=None,
+                        cert_files: tuple = None, token_verifier=None) -> PortalServer:
     """
     Starts the portal HTTP server in a background daemon thread.
+    :param backend: BackendManager used to verify Firebase ID tokens and fetch user events
     :param cert_files: optional (certificate path, key path) to serve the portal over HTTPS
+    :param token_verifier: optional callable(token) -> claims dict | None (mainly for tests)
     :return: the running server instance
     """
     ssl_context = None
     if cert_files is not None:
         ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ssl_context.load_cert_chain(*cert_files)
-    server = PortalServer((host, port), session, token, ssl_context)
+    server = PortalServer((host, port), session, backend=backend, ssl_context=ssl_context,
+                          token_verifier=token_verifier)
     threading.Thread(target=server.serve_forever, daemon=True, name="web-portal").start()
     return server
