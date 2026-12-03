@@ -16,6 +16,18 @@ DEFAULT_TERMINAL_PREVIEW_ROWS = 0
 DEFAULT_MIN_NUM_PHOTOS = 1
 DEFAULT_MAX_NUM_PHOTOS = 99
 DEFAULT_WARN_NUM_PHOTOS = 20
+DEFAULT_MOCK_CAMERA_FOLDER = "./test/assets/in"
+DEFAULT_MOCK_CAMERA_PHOTO = "CODEMI25_0305_01.jpg"
+
+# AI people counter (libfacedetection YuNet model via OpenCV)
+DEFAULT_AI_PEOPLE_COUNTER = True
+DEFAULT_MOCK_PEOPLE_COUNTER = False
+DEFAULT_MOCK_PEOPLE_COUNT = 2
+DEFAULT_PEOPLE_COUNTER_SCORE = 0.7  # min confidence for a face to be counted
+PEOPLE_COUNTER_MODEL_PATH = "./photobooth/models/face_detection_yunet_2023mar.onnx"
+PEOPLE_COUNTER_NMS_THRESHOLD = 0.3
+PEOPLE_COUNTER_MAX_SIDE = 1600  # photo is downscaled to this long side before detection
+PEOPLE_COUNTER_MIN_FACE_RATIO = 0.02  # faces smaller than this fraction of the long side are ignored
 
 # Logger settings
 LOGGER_NAME = "photobooth.upload"
@@ -25,6 +37,7 @@ UPLOAD_LOG_FILE = "photobooth-upload.log"
 DEFAULT_BACKEND_URL = "http://localhost:8000"
 DEFAULT_CLIENT_ID = "agent"
 DEFAULT_TIMEOUT = (5.0, 30.0)
+DEFAULT_ENABLE_BACKEND = True
 
 # Camera/WiFi settings
 CAMERA_EVENT_TIMEOUT_MS = 1000
