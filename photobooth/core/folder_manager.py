@@ -154,7 +154,8 @@ It provides methods to get the names of the available corners and to check if th
 class AssetManager:
 
     def __init__(self):
-        self.assets_path = str(os.path.join(os.getcwd(), "Assets"))
+        self._settings = Settings()
+        self._assets_path = os.path.join(self._settings.get_main_folder_path(), "assets")
 
     def is_frame_single(self) -> bool:
         """
@@ -164,7 +165,7 @@ class AssetManager:
 
         # check if the assets folder contains only one frame
         # if so, then we can skip the user choice
-        if len(os.listdir(self.assets_path)) == 1:
+        if len(os.listdir(self._assets_path)) == 1:
             return True
         else:
             return False
@@ -177,8 +178,21 @@ class AssetManager:
 
         # get the names of the corners
         corner_list = []
-        for filename in os.listdir(self.assets_path):
+        for filename in os.listdir(self._assets_path):
+            flag = False
             if filename.endswith(".png"):
                 filename = filename.replace(".png", "")
+                flag = True
+            if filename.endswith(".PNG"):
+                filename = filename.replace(".PNG", "")
+                flag = True
+            if flag:
                 corner_list.append(filename)
+
         return corner_list
+
+    def rename_assets(self):
+        for asset in os.listdir(self._assets_path):
+            if not(asset.split('.')[1] == 'png'):
+                new_asset = asset.split('.')[0] + '.png'
+                os.rename(os.path.join(self._assets_path, asset), os.path.join(self._assets_path, new_asset))

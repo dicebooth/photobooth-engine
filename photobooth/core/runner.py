@@ -7,6 +7,7 @@ from photobooth.settings_manager import Settings
 from photobooth.user_interaction import UserInterface
 from photobooth.core.printer_manager import Printer
 from photobooth.core.frame_chooser import FrameChooser
+from photobooth.core.people_counter import PeopleCounter
 from photobooth.backend.backend_manager import BackendManager
 from photobooth.backend.logger import setup_logging
 
@@ -37,16 +38,17 @@ class Runner:
         self._continue = True
         self._file_naming = FileNaming()
         self._assets = AssetManager()
+        self._assets.rename_assets()
         self._ui = UserInterface(self._assets.get_corners_names())
         self._frame_chooser = FrameChooser()
         # if in asset only one corner is present,
         # there is no need to ask the user every time which one apply
-        self._SINGLE_FRAME = False
         self._printer = Printer(self._settings.get_printer_name(), self._settings.get_printer_options(),
                                 print_size=self._print_size, mock=self._settings.get_mock_printer(),
                                 enable_hotfolder=self._settings.get_enable_hotfolder(),
                                 hotfolder_path=self._settings.get_printer_hotfolder_path())
         self._backend = BackendManager(self._settings.get_backend_url(), self._settings.get_client_secret())
+        self._people_counter = PeopleCounter(self._settings)
 
     def prepare(self):
         """
@@ -56,11 +58,9 @@ class Runner:
         self._camera.init_camera()
         self._queue.load_queue()
         self._printer.prepare()
+        self._people_counter.prepare()
         # if not self._settings.verify_logs_existence():
         #     self._settings.create_logs_file()
-
-        # now check how many corners are present in the assets
-        self._SINGLE_FRAME = self._assets.is_frame_single()
 
         # initialize logger file
         setup_logging()
@@ -81,16 +81,23 @@ class Runner:
         else:
             [photo_path, _] = self.choice_photo_with_preview()
 
+        # faces are counted in background while the user chooses the frame
+        people_count = self._people_counter.count_async(photo_path)
+
         [effect_path, photo_accepted] = self._frame_chooser.choose_frame(photo_path)
         if not photo_accepted:
             self._folders.clean_current_path(photo_path)
             return
 
         # ----   send to the server  ----
-        self._backend.send_photo_and_edit(photo_path, effect_path)
+        if self._settings.backend_enabled():
+            self._backend.send_photo_and_edit(photo_path, effect_path)
+        else:
+            print("Backend disabled.")
         # -------------------------------
 
-        times = self._ui.choose_times_to_print()
+        suggested_times = people_count.result() if people_count is not None else None
+        times = self._ui.choose_times_to_print(suggested_times)
         # the photo is added to the queue and the folder get cleared
         self._queue.add_photo(self._folders.clean_current_path(photo_path), times)
         self._queue.add_edit(effect_path, times)
@@ -155,4 +162,5 @@ class Runner:
 
     def final_cleaning(self):
         self._camera.stop_camera()
+        self._people_counter.stop()
         self._queue.dismiss()

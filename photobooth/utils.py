@@ -5,7 +5,7 @@ import subprocess
 from photobooth.settings_manager import Settings
 
 
-def get_asset_path_from_name(asset_name : str) -> str:
+def get_asset_path_from_name(asset_name : str, main_folder_path: str) -> str:
     """
     Method which returns the effect path starting from its name.
     :return: effect path
@@ -13,8 +13,8 @@ def get_asset_path_from_name(asset_name : str) -> str:
 
     # WARNING: if this function is not in the main folder of the project,
     # it will not work properly
-    current_working_dir = os.getcwd()
-    output_path = os.path.join(current_working_dir, 'Assets')
+    current_working_dir = main_folder_path
+    output_path = os.path.join(current_working_dir, 'assets')
     output_path = os.path.join(output_path, asset_name)
     return output_path
 

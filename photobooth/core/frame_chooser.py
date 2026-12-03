@@ -14,9 +14,13 @@ class FrameChooser():
         self._frame_list = self._assets.get_corners_names()
         self._ui = UserInterface(self._frame_list)
         self._editor = Tailor()
-        # 
-        self._SINGLE_FRAME = False
-        self._RANDOM_FRAME = True
+
+        self._main_folder_path = self._settings.get_main_folder_path()
+        self._SINGLE_FRAME = self._assets.is_frame_single()
+        if self._SINGLE_FRAME:
+            self._RANDOM_FRAME = False
+        else:
+            self._RANDOM_FRAME = True
         self._random_frame_index = 0
 
     def choose_frame(self, photo_path):
@@ -27,7 +31,7 @@ class FrameChooser():
             effect_name = configured_frame
             if not effect_name.endswith('.png'):
                 effect_name += '.png'
-            effect_path = utils.get_asset_path_from_name(effect_name)
+            effect_path = utils.get_asset_path_from_name(effect_name, self._main_folder_path)
             if not self._settings.get_preview_post_frame() or self._ui.show_preview_image(self._editor.prepare_single_photo(photo_path, effect_path)):
                 return [effect_path, True]
             else:
@@ -53,7 +57,7 @@ class FrameChooser():
         self._random_frame_index = (self._random_frame_index + 1) % len(self._frame_list)
 
         effect_name = random_frame + ".png"
-        effect_path = utils.get_asset_path_from_name(effect_name)
+        effect_path = utils.get_asset_path_from_name(effect_name, self._main_folder_path)
         # ugly application to get faster
         # self._ui.show_preview_without_response(self._editor.prepare_single_photo(photo_path,effect_path))
         if not self._settings.get_preview_post_frame() or self._ui.show_preview_image(self._editor.prepare_single_photo(photo_path, effect_path)):
@@ -69,7 +73,7 @@ class FrameChooser():
         """
 
         effect_name = self._assets.get_corners_names()[0] + ".png"
-        effect_path = utils.get_asset_path_from_name(effect_name)
+        effect_path = utils.get_asset_path_from_name(effect_name, self._main_folder_path)
         # ugly application to get faster
         # self._ui.show_preview_without_response(self._editor.prepare_single_photo(photo_path,effect_path))
         if not self._settings.get_preview_post_frame() or self._ui.show_preview_image(self._editor.prepare_single_photo(photo_path, effect_path)):
@@ -88,6 +92,6 @@ class FrameChooser():
         # in other words: here the logic to change the photo is not implemented
         while True:
             effect_name = self._ui.choose_polaroid_effect()
-            effect_path = utils.get_asset_path_from_name(effect_name)
+            effect_path = utils.get_asset_path_from_name(effect_name, self._main_folder_path)
             if not self._settings.get_preview_post_frame() or self._ui.show_preview_image(self._editor.prepare_single_photo(photo_path, effect_path)):
                 return [effect_path, True]

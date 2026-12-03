@@ -179,3 +179,45 @@ class Settings:
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
         return yaml_dict.get('warn_num_photos', DEFAULT_WARN_NUM_PHOTOS)
+
+    def get_ai_people_counter(self) -> bool:
+        from photobooth.consts import DEFAULT_AI_PEOPLE_COUNTER
+        with open(self._settings_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+        return yaml_dict.get('ai_people_counter', DEFAULT_AI_PEOPLE_COUNTER)
+
+    def get_mock_people_counter(self) -> bool:
+        from photobooth.consts import DEFAULT_MOCK_PEOPLE_COUNTER
+        with open(self._settings_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+        return yaml_dict.get('mock_people_counter', DEFAULT_MOCK_PEOPLE_COUNTER)
+
+    def get_mock_people_count(self) -> int:
+        from photobooth.consts import DEFAULT_MOCK_PEOPLE_COUNT
+        with open(self._settings_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+        return int(yaml_dict.get('mock_people_count', DEFAULT_MOCK_PEOPLE_COUNT))
+
+    def get_people_counter_score(self) -> float:
+        from photobooth.consts import DEFAULT_PEOPLE_COUNTER_SCORE
+        with open(self._settings_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+        return float(yaml_dict.get('people_counter_score', DEFAULT_PEOPLE_COUNTER_SCORE))
+
+    def backend_enabled(self) -> bool:
+        from photobooth.consts import DEFAULT_ENABLE_BACKEND
+        with open(self._settings_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+        return float(yaml_dict.get('enable_backend', DEFAULT_ENABLE_BACKEND))
+
+    def get_mock_camera_folder(self) -> str:
+        from photobooth.consts import DEFAULT_MOCK_CAMERA_FOLDER
+        with open(self._settings_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+        return yaml_dict.get('mock_camera_folder', DEFAULT_MOCK_CAMERA_FOLDER)
+
+    def get_mock_camera_photo(self) -> str:
+        from photobooth.consts import DEFAULT_MOCK_CAMERA_PHOTO
+        with open(self._settings_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+        return yaml_dict.get('mock_camera_photo', DEFAULT_MOCK_CAMERA_PHOTO)

@@ -11,6 +11,7 @@ The **Photobooth Engine** is a python-based core service designed to capture ima
 - **Automated Printing Integration**: Interfaces with system print queues and hotfolders (e.g., CUPS / Gutenprint / DNP printers).
 - **Flexible Configuration**: Configurable execution parameters, camera settings, and paths managed via standard YAML configuration files.
 - **Backend & Cloud Sync Support**: Supports uploading metadata and photo assets to backend endpoints.
+- **AI People Counter**: Counts the faces in each shooted photo with the [libfacedetection](https://github.com/ShiqiYu/libfacedetection) YuNet model and suggests it as the number of copies; the operator confirms with Enter or types a different number.
 
 ---
 
@@ -109,6 +110,7 @@ To run the engine locally for testing without physical camera or printer connect
    mock_camera: true
    mock_printer: true
    capture_mode: "pc"
+   mock_people_counter: true # optional: skip the AI model and always suggest mock_people_count
    ```
 2. Execute the engine:
    ```bash
