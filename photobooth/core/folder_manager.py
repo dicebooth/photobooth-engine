@@ -154,8 +154,7 @@ It provides methods to get the names of the available corners and to check if th
 class AssetManager:
 
     def __init__(self):
-        self._settings = Settings()
-        self._assets_path = os.path.join(self._settings.get_main_folder_path(), "assets")
+        self._assets_path = str(os.path.join(os.getcwd(), "assets"))
 
     def is_frame_single(self) -> bool:
         """
@@ -178,21 +177,30 @@ class AssetManager:
 
         # get the names of the corners
         corner_list = []
-        for filename in os.listdir(self._assets_path):
-            flag = False
-            if filename.endswith(".png"):
-                filename = filename.replace(".png", "")
-                flag = True
-            if filename.endswith(".PNG"):
-                filename = filename.replace(".PNG", "")
-                flag = True
-            if flag:
-                corner_list.append(filename)
+        for asset in os.listdir(self._assets_path):
+            name, _ = os.path.splitext(asset)
+            corner_list.append(name)
 
         return corner_list
 
     def rename_assets(self):
+        """
+        Normalizes the extension of PNG assets to lowercase (e.g. frame.PNG -> frame.png),
+        since frame paths are built by appending '.png' and Linux filesystems are case-sensitive.
+        Folders, hidden files and non-PNG files are left untouched.
+        """
         for asset in os.listdir(self._assets_path):
-            if not(asset.split('.')[1] == 'png'):
-                new_asset = asset.split('.')[0] + '.png'
-                os.rename(os.path.join(self._assets_path, asset), os.path.join(self._assets_path, new_asset))
+            source = os.path.join(self._assets_path, asset)
+            if asset.startswith('.') or not os.path.isfile(source):
+                continue
+
+            name, ext = os.path.splitext(asset)
+            if ext.lower() != '.png' or ext == '.png':
+                continue
+
+            target = os.path.join(self._assets_path, name + '.png')
+            # on case-insensitive filesystems (macOS, Windows) target and source are the same file
+            if os.path.exists(target) and not os.path.samefile(source, target):
+                print(f"Warning: cannot rename {asset}, {name}.png already exists in assets.")
+                continue
+            os.rename(source, target)

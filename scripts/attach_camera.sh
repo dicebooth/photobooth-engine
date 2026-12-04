@@ -9,7 +9,18 @@
 
 set -euo pipefail
 
-HARDWARE_ID="" # Inserire l'hardware id come formato VID:PID che appare in corrispondenza della fotocamera quando si esegue il comando "usbipd list"
+usage() {
+    echo "Uso: $0 <HARDWARE_ID>" >&2
+    echo "  HARDWARE_ID nel formato VID:PID (es. 04a9:32d9), come appare in 'usbipd.exe list'" >&2
+}
+
+HARDWARE_ID="${1:-}"
+
+if [[ -z "$HARDWARE_ID" ]]; then
+    usage
+    exit 1
+fi
+
 USBIPD="usbipd.exe"
 
 if ! command -v "$USBIPD" >/dev/null 2>&1; then

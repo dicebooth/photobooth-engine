@@ -47,7 +47,10 @@ class Runner:
                                 print_size=self._print_size, mock=self._settings.get_mock_printer(),
                                 enable_hotfolder=self._settings.get_enable_hotfolder(),
                                 hotfolder_path=self._settings.get_printer_hotfolder_path())
-        self._backend = BackendManager(self._settings.get_backend_url(), self._settings.get_client_secret())
+        if self._settings.get_backend_enabled():
+            self._backend = BackendManager(self._settings.get_backend_url(), self._settings.get_client_secret())
+        else:
+            self._backend = None
         self._people_counter = PeopleCounter(self._settings)
 
     def prepare(self):
@@ -86,6 +89,8 @@ class Runner:
 
         [effect_path, photo_accepted] = self._frame_chooser.choose_frame(photo_path)
         if not photo_accepted:
+            if people_count is not None and not people_count.cancel():
+                people_count.result()   # già in esecuzione: aspetta che finisca di leggere il file
             self._folders.clean_current_path(photo_path)
             return
 
@@ -164,3 +169,4 @@ class Runner:
         self._camera.stop_camera()
         self._people_counter.stop()
         self._queue.dismiss()
+        self._ui._remove_last_wsl_preview()
