@@ -39,8 +39,8 @@ class PhotoManager:
         if self._settings_manager.get_mock_camera():
             user_interactor.wait_for_camera_shutter()
             target = os.path.join(path, photo_name)
-            mock_dir = os.path.join(os.getcwd(), 'test/assets/mock')
-            mock_source = os.path.join(mock_dir, 'photo.jpg')
+            mock_dir = self._settings_manager.get_mock_camera_folder()
+            mock_source = os.path.join(mock_dir, self._settings_manager.get_mock_camera_photo())
             if not os.path.exists(mock_source) and os.path.exists(mock_dir):
                 files = [f for f in os.listdir(mock_dir) if f.lower().endswith(('.jpg', '.jpeg', '.png'))]
                 if files:
@@ -109,8 +109,8 @@ class PhotoManager:
         if self._settings_manager.get_mock_camera():
             user_interactor.press_to_shoot()
             target = os.path.join(path, photo_name)
-            mock_dir = os.path.join(os.getcwd(), 'test/assets/mock')
-            mock_source = os.path.join(mock_dir, 'photo.jpg')
+            mock_dir = self._settings_manager.get_mock_camera_folder()
+            mock_source = os.path.join(mock_dir, self._settings_manager.get_mock_camera_photo())
             if not os.path.exists(mock_source) and os.path.exists(mock_dir):
                 files = [f for f in os.listdir(mock_dir) if f.lower().endswith(('.jpg', '.jpeg', '.png'))]
                 if files:
