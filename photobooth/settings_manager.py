@@ -172,7 +172,7 @@ class Settings:
         from photobooth.consts import DEFAULT_TERMINAL_PREVIEW_ROWS
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
-        return int(yaml_dict.get('terminal_preview_rows', DEFAULT_TERMINAL_PREVIEW_ROWS))
+        return yaml_dict.get('terminal_preview_rows', DEFAULT_TERMINAL_PREVIEW_ROWS)
 
     def get_warn_num_photos(self) -> int:
         from photobooth.consts import DEFAULT_WARN_NUM_PHOTOS
@@ -196,19 +196,19 @@ class Settings:
         from photobooth.consts import DEFAULT_MOCK_PEOPLE_COUNT
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
-        return int(yaml_dict.get('mock_people_count', DEFAULT_MOCK_PEOPLE_COUNT))
+        return yaml_dict.get('mock_people_count', DEFAULT_MOCK_PEOPLE_COUNT)
 
     def get_people_counter_score(self) -> float:
         from photobooth.consts import DEFAULT_PEOPLE_COUNTER_SCORE
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
-        return float(yaml_dict.get('people_counter_score', DEFAULT_PEOPLE_COUNTER_SCORE))
+        return yaml_dict.get('people_counter_score', DEFAULT_PEOPLE_COUNTER_SCORE)
 
-    def backend_enabled(self) -> bool:
+    def get_backend_enabled(self) -> bool:
         from photobooth.consts import DEFAULT_ENABLE_BACKEND
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
-        return float(yaml_dict.get('enable_backend', DEFAULT_ENABLE_BACKEND))
+        return yaml_dict.get('enable_backend', DEFAULT_ENABLE_BACKEND)
 
     def get_mock_camera_folder(self) -> str:
         from photobooth.consts import DEFAULT_MOCK_CAMERA_FOLDER

@@ -1,3 +1,5 @@
+import os
+
 # Paths
 SETTINGS_PATH = "./settings.yaml"
 TEMP_DATA_PATH = "temp_data.yaml"
@@ -24,7 +26,7 @@ DEFAULT_AI_PEOPLE_COUNTER = True
 DEFAULT_MOCK_PEOPLE_COUNTER = False
 DEFAULT_MOCK_PEOPLE_COUNT = 2
 DEFAULT_PEOPLE_COUNTER_SCORE = 0.7  # min confidence for a face to be counted
-PEOPLE_COUNTER_MODEL_PATH = "./photobooth/models/face_detection_yunet_2023mar.onnx"
+PEOPLE_COUNTER_MODEL_PATH = os.path.join(os.path.dirname(__file__), 'models', 'face_detection_yunet_2023mar.onnx')
 PEOPLE_COUNTER_NMS_THRESHOLD = 0.3
 PEOPLE_COUNTER_MAX_SIDE = 1600  # photo is downscaled to this long side before detection
 PEOPLE_COUNTER_MIN_FACE_RATIO = 0.02  # faces smaller than this fraction of the long side are ignored

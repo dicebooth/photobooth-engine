@@ -21,23 +21,23 @@ class Printer:
     def __init__(self, printer_name, user_options=None, print_size=None, mock=False, enable_hotfolder=False,
                  hotfolder_path=''):
         from photobooth.consts import DEFAULT_PRINT_SIZE
-        self.printer_name = printer_name
-        self.print_size = print_size or DEFAULT_PRINT_SIZE
-        self.mock = mock
-        self.enable_hotfolder = enable_hotfolder
-        self.hotfolder_path = hotfolder_path
+        self._printer_name = printer_name
+        self._print_size = print_size or DEFAULT_PRINT_SIZE
+        self._mock = mock
+        self._enable_hotfolder = enable_hotfolder
+        self._hotfolder_path = hotfolder_path
         self._filling_command = ""
         if user_options:
             self._filling_command = " ".join(f"-o {key}={value}" for key, value in user_options.items()) + " "
 
     def prepare(self) -> None:
 
-        if self.mock:
+        if self._mock:
             print("Mock printer enabled. Skipping printer preparation.")
             return
 
         # If print size is 4x6 and we are on a QW410, enable multicut (Cutter=2Inch)
-        if self.print_size == '4x3' and 'qw410' in self.printer_name.lower():
+        if self._print_size == '4x3' and 'qw410' in self._printer_name.lower():
             self._filling_command = "-o media=dnp4x6 -o Cutter=2Inch "
             return
 
@@ -48,7 +48,7 @@ class Printer:
             possible_printer_options = POSSIBLE_PRINTER_OPTIONS
             best_option_value = BEST_OPTION_VALUE
 
-            supported_options = self.get_printer_options(self.printer_name)
+            supported_options = self.get_printer_options(self._printer_name)
 
             for possible_option in possible_printer_options.keys():
                 if possible_option in supported_options:
@@ -69,14 +69,14 @@ class Printer:
             return f"Errore: {e}"
 
     def print_image(self, file_path, printed_photos_number=0):
-        if self.mock:
+        if self._mock:
             print(f"Mock printer: keeping final file at {file_path} and not printing.")
             return
 
-        if self.enable_hotfolder:
-            if not self.hotfolder_path or not os.path.isdir(self.hotfolder_path):
-                raise FileNotFoundError(f"Hotfolder directory does not exist: {self.hotfolder_path}")
-            target_path = os.path.join(self.hotfolder_path, os.path.basename(file_path))
+        if self._enable_hotfolder:
+            if not self._hotfolder_path or not os.path.isdir(self._hotfolder_path):
+                raise FileNotFoundError(f"Hotfolder directory does not exist: {self._hotfolder_path}")
+            target_path = os.path.join(self._hotfolder_path, os.path.basename(file_path))
             print(f"Hotfolder enabled: copying {file_path} to {target_path}")
             shutil.copy(file_path, target_path)
             try:
@@ -87,7 +87,7 @@ class Printer:
 
         """
         command = [
-            'lp', '-d', self.printer_name,
+            'lp', '-d', self._printer_name,
             # '-o', 'media=4x6',
             # '-o', 'PageSize=4x6',
             # '-o', 'fit-to-page',  # Adatta l'immagine alla pagina
@@ -96,13 +96,13 @@ class Printer:
         """
         """
         command = [
-                'lp', '-d', self.printer_name,
+                'lp', '-d', self._printer_name,
                 self._filling_command.split(),
                 file_path]
         """
 
         command = [
-                      'lp', '-d', self.printer_name
+                      'lp', '-d', self._printer_name
                   ] + self._filling_command.split() + [file_path]
 
         try:
