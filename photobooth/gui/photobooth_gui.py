@@ -57,8 +57,25 @@ class PhotoboothGUI:
         self._build_carousel()
         self._build_statusbar()
 
-        # Start background hardware status checker
+        # Start background hardware status checker and main-thread UI queue pump
+        self._drain_action_queue()
         self._start_status_checker()
+
+    def run_on_ui(self, fn):
+        """Schedule a callable to run on the Tkinter main thread (safe from any background thread)."""
+        self.action_queue.put(fn)
+
+    def _drain_action_queue(self):
+        while True:
+            try:
+                fn = self.action_queue.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                fn()
+            except Exception as exc:
+                print(f"Error in GUI callback: {exc}")
+        self.root.after(30, self._drain_action_queue)
 
     def _load_existing_framed_photos(self, framed_dir: str = None):
         try:
@@ -104,7 +121,7 @@ class PhotoboothGUI:
                 self.gallery_items.clear()
                 self.selected_item_index = None
                 self._rebuild_carousel_widgets()
-        self.root.after(0, _apply)
+        self.run_on_ui(_apply)
 
     def open_auth_dialog(self, backend, on_event_selected, on_logout=None):
         """Show modal Firebase Login + Event Selection dialog on the Tkinter main thread."""
@@ -159,9 +176,9 @@ class PhotoboothGUI:
                 def _worker():
                     try:
                         backend.sign_in(email, pwd)
-                        dlg.after(0, _show_events)
+                        self.run_on_ui(_show_events)
                     except Exception as exc:
-                        dlg.after(0, lambda m=str(exc): _show_login(f"Autenticazione fallita: {m}"))
+                        self.run_on_ui(lambda m=str(exc): _show_login(f"Autenticazione fallita: {m}"))
 
                 threading.Thread(target=_worker, daemon=True).start()
 
@@ -223,9 +240,9 @@ class PhotoboothGUI:
             def _fetch():
                 try:
                     evs = backend.get_events()
-                    dlg.after(0, lambda: _render_events(evs))
+                    self.run_on_ui(lambda: _render_events(evs))
                 except Exception as exc:
-                    dlg.after(0, lambda m=str(exc): _render_events([], error_msg=m))
+                    self.run_on_ui(lambda m=str(exc): _render_events([], error_msg=m))
 
             threading.Thread(target=_fetch, daemon=True).start()
 
@@ -505,8 +522,8 @@ class PhotoboothGUI:
     def _start_status_checker(self):
         def check_loop():
             cam_ok, printer_ok = check_hardware_status(self._settings)
-            self.root.after(0, lambda: self.update_camera_status(cam_ok))
-            self.root.after(0, lambda: self.update_printer_status(printer_ok))
+            self.run_on_ui(lambda: self.update_camera_status(cam_ok))
+            self.run_on_ui(lambda: self.update_printer_status(printer_ok))
 
         threading.Thread(target=check_loop, daemon=True).start()
 
@@ -585,9 +602,9 @@ class PhotoboothGUI:
             self.response_queue.put(value)
 
         if kind == 'approval':
-            self.root.after(0, self.disable_approval)
+            self.run_on_ui(self.disable_approval)
         else:
-            self.root.after(0, self.disable_copies)
+            self.run_on_ui(self.disable_copies)
         return True
 
     def _on_approve(self):
@@ -630,17 +647,17 @@ class PhotoboothGUI:
     def request_approval(self, photo_path_or_img) -> bool:
         with self._response_lock:
             self._awaiting = 'approval'
-        self.root.after(0, lambda: self.add_photo_to_carousel(photo_path_or_img))
-        self.root.after(0, self.enable_approval)
+        self.run_on_ui(lambda: self.add_photo_to_carousel(photo_path_or_img))
+        self.run_on_ui(self.enable_approval)
         res = self.response_queue.get()
         if not res:
-            self.root.after(0, self.remove_last_carousel_item)
+            self.run_on_ui(self.remove_last_carousel_item)
         return res
 
     def request_copies(self) -> int:
         with self._response_lock:
             self._awaiting = 'copies'
-        self.root.after(0, self.enable_copies)
+        self.run_on_ui(self.enable_copies)
         res = self.response_queue.get()
         return res
 
@@ -670,7 +687,7 @@ class GUIUserInterface:
         times = self.gui.request_copies()
         if times is None:
             # the photo will be added again to the carousel when shown for approval
-            self.gui.root.after(0, self.gui.remove_last_carousel_item)
+            self.gui.run_on_ui(self.gui.remove_last_carousel_item)
         return times
 
     def choose_polaroid_effect(self) -> str:
@@ -679,15 +696,15 @@ class GUIUserInterface:
         return self.effect_list[0] + ".png"
 
     def wait_for_camera_shutter(self):
-        self.gui.root.after(0, lambda: self.gui.set_status_message("Pronto! Premi il pulsante sulla fotocamera per scattare."))
-        self.gui.root.after(0, lambda: self.gui.info_lbl.config(text="Premi il pulsante sulla fotocamera."))
+        self.gui.run_on_ui(lambda: self.gui.set_status_message("Pronto! Premi il pulsante sulla fotocamera per scattare."))
+        self.gui.run_on_ui(lambda: self.gui.info_lbl.config(text="Premi il pulsante sulla fotocamera."))
 
     def press_to_shoot(self):
-        self.gui.root.after(0, lambda: self.gui.set_status_message("Premi per scattare..."))
-        self.gui.root.after(0, lambda: self.gui.info_lbl.config(text="In attesa di scatto..."))
+        self.gui.run_on_ui(lambda: self.gui.set_status_message("Premi per scattare..."))
+        self.gui.run_on_ui(lambda: self.gui.info_lbl.config(text="In attesa di scatto..."))
 
     def notify_shot_taken(self):
-        self.gui.root.after(0, lambda: self.gui.set_status_message("Foto acquisita con successo."))
+        self.gui.run_on_ui(lambda: self.gui.set_status_message("Foto acquisita con successo."))
 
     def visualize_current_photos(self, path):
         photos_list = os.listdir(path)

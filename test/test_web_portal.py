@@ -27,6 +27,7 @@ class FakeBackend:
             {"id": "ev-2", "name": "Cloud Day", "slug": "cloud-day", "city": "Roma"},
         ]
         self.last_token = None
+        self.client = type("C", (), {"firebase_api_key": "fake-key", "firebase_auth_emulator_host": "localhost:9099"})()
 
     def verify_token(self, token: str):
         return fake_verifier(token)
@@ -205,6 +206,10 @@ def test_already_framed_photos_are_printed_as_they_are(tmp_path):
 
 
 def test_multi_event_endpoints_and_logout(server, session):
+    status, body = call(f"{server}/api/config", token=None)
+    assert status == 200
+    assert json.loads(body) == {"apiKey": "fake-key", "emulatorHost": "localhost:9099"}
+
     status, body = call(f"{server}/api/user-events")
     assert status == 200
     events = json.loads(body)["events"]

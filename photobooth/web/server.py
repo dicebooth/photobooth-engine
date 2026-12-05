@@ -133,6 +133,10 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
             self._serve_static(path)
             return
 
+        if path == '/api/config':
+            self._handle_config()
+            return
+
         token = self._extract_token(url)
         if not self.server.verify_firebase_token(token):
             self._send_json(401, {"error": "unauthorized"})
@@ -214,6 +218,15 @@ class PortalRequestHandler(BaseHTTPRequestHandler):
             self._send_json(409, {"error": "the engine is not waiting for this answer"})
 
     # ---------- handlers ----------
+
+    def _handle_config(self):
+        backend = self.server.backend
+        api_key = backend.client.firebase_api_key if backend is not None else ""
+        emulator_host = backend.client.firebase_auth_emulator_host if backend is not None else ""
+        self._send_json(200, {
+            "apiKey": api_key,
+            "emulatorHost": emulator_host,
+        })
 
     def _handle_user_events(self, token: str):
         if self.server.backend is None:

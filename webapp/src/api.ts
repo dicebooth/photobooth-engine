@@ -1,5 +1,5 @@
 import { signOut } from 'firebase/auth'
-import { auth } from './services/firebase'
+import { getFirebaseAuth } from './services/firebase'
 
 export type Phase = 'idle' | 'waiting_shot' | 'approval' | 'copies' | 'processing'
 
@@ -40,7 +40,7 @@ export function withToken(path: string, token: string): string {
 }
 
 async function getFreshToken(forceRefresh = false): Promise<string> {
-  const user = auth.currentUser
+  const user = getFirebaseAuth()?.currentUser
   if (!user) throw new UnauthorizedError()
   return user.getIdToken(forceRefresh)
 }
@@ -56,7 +56,7 @@ async function request<T>(path: string, init?: RequestInit, retried = false): Pr
     },
   })
   if (res.status === 401) {
-    if (!retried && auth.currentUser) {
+    if (!retried && getFirebaseAuth()?.currentUser) {
       return request<T>(path, init, true)
     }
     throw new UnauthorizedError()
@@ -67,14 +67,15 @@ async function request<T>(path: string, init?: RequestInit, retried = false): Pr
 }
 
 export async function logout(): Promise<void> {
+  const auth = getFirebaseAuth()
   try {
-    if (auth.currentUser) {
+    if (auth?.currentUser) {
       await request('/api/logout', { method: 'POST', body: '{}' })
     }
   } catch {
     // proceed with local Firebase signOut even if the engine is unreachable
   }
-  await signOut(auth)
+  if (auth) await signOut(auth)
 }
 
 export const api = {

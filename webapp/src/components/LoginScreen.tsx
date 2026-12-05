@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react'
 import { signInWithEmailAndPassword } from 'firebase/auth'
-import { auth } from '../services/firebase'
+import { initFirebase } from '../services/firebase'
 
 export function LoginScreen() {
   const [email, setEmail] = useState('')
@@ -13,6 +13,7 @@ export function LoginScreen() {
     setError('')
     setLoading(true)
     try {
+      const auth = await initFirebase()
       await signInWithEmailAndPassword(auth, email.trim(), password)
     } catch {
       setError('Autenticazione fallita. Controlla email e password.')

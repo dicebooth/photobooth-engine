@@ -116,7 +116,10 @@ class PhotoAPIClient:
                 try:
                     r = client.post(url, json=payload)
                     if r.status_code >= 400:
-                        msg = r.json().get("error", {}).get("message", f"HTTP {r.status_code}")
+                        try:
+                            msg = r.json().get("error", {}).get("message", f"HTTP {r.status_code}")
+                        except Exception:
+                            msg = r.text.strip() or f"HTTP {r.status_code}"
                         raise FirebaseAuthError(msg)
                     data = r.json()
                     self._id_token = data["idToken"]
