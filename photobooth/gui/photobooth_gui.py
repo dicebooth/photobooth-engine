@@ -8,6 +8,7 @@ import threading
 import queue
 from PIL import Image, ImageTk
 
+from photobooth.consts import HARDWARE_CHECK_INTERVAL_SEC
 from photobooth.settings_manager import Settings
 from photobooth.utils import check_hardware_status
 
@@ -39,6 +40,9 @@ class PhotoboothGUI:
         # Internal state variables
         self.camera_connected = False
         self.printer_connected = False
+        self._camera_manager = None
+        self._printer = None
+        self._stop_status_checker = threading.Event()
         self.current_photo_path = None
         self._photo_image_ref = None
         self._auth_dialog = None
@@ -318,7 +322,12 @@ class PhotoboothGUI:
         self.cam_dot = self.cam_indicator.create_oval(2, 2, 14, 14, fill="#D32F2F", outline="")
 
         cam_text = ttk.Label(indicators_frame, text="Fotocamera", style="HeaderStatus.TLabel")
-        cam_text.pack(side=tk.LEFT, padx=(0, 20))
+        cam_text.pack(side=tk.LEFT, padx=(0, 6))
+
+        self.cam_conn_icon = tk.Canvas(indicators_frame, width=18, height=18, bg="#121216", highlightthickness=0)
+        self.cam_conn_icon.pack(side=tk.LEFT, padx=(0, 20))
+        self._cam_conn_mode = None
+        self.update_camera_connection_mode(self._settings.get_camera_connection())
 
         # Printer Indicator
         self.print_indicator = tk.Canvas(indicators_frame, width=16, height=16, bg="#121216", highlightthickness=0)
@@ -523,21 +532,65 @@ class PhotoboothGUI:
     def set_status_message(self, text: str):
         self.status_text.config(text=text)
 
+    def set_hardware_sources(self, camera_manager=None, printer=None):
+        """Attach runtime camera and printer managers so hardware errors are reflected immediately."""
+        self._camera_manager = camera_manager
+        self._printer = printer
+
+    def update_camera_connection_mode(self, mode: str):
+        """Draw a white USB or WiFi icon next to the camera indicator."""
+        normalized = (mode or "usb").strip().lower()
+        if normalized == self._cam_conn_mode:
+            return
+        self._cam_conn_mode = normalized
+        try:
+            c = self.cam_conn_icon
+            c.delete("all")
+            if normalized == "wifi":
+                # White WiFi waves + dot
+                c.create_arc(1, 3, 17, 19, start=45, extent=90, style=tk.ARC, outline="#FFFFFF", width=1.6)
+                c.create_arc(3.5, 6, 14.5, 17, start=45, extent=90, style=tk.ARC, outline="#FFFFFF", width=1.6)
+                c.create_arc(6, 9, 12, 15, start=45, extent=90, style=tk.ARC, outline="#FFFFFF", width=1.6)
+                c.create_oval(7.5, 13, 10.5, 16, fill="#FFFFFF", outline="")
+            else:
+                # White USB trident icon
+                c.create_line(9, 14, 9, 4, fill="#FFFFFF", width=1.6)
+                c.create_polygon(9, 1.5, 6.5, 5, 11.5, 5, fill="#FFFFFF", outline="")
+                c.create_oval(7, 13.5, 11, 17, fill="#FFFFFF", outline="")
+                c.create_line(9, 12, 4.5, 9, 4.5, 6.5, fill="#FFFFFF", width=1.4)
+                c.create_rectangle(3, 4.5, 6, 7.5, fill="#FFFFFF", outline="")
+                c.create_line(9, 10, 13.5, 7.5, 13.5, 6, fill="#FFFFFF", width=1.4)
+                c.create_oval(12, 4, 15, 7, fill="#FFFFFF", outline="")
+        except tk.TclError:
+            pass
+
     def update_camera_status(self, connected: bool):
         self.camera_connected = connected
         color = "#388E3C" if connected else "#D32F2F"
-        self.cam_indicator.itemconfig(self.cam_dot, fill=color)
+        try:
+            self.cam_indicator.itemconfig(self.cam_dot, fill=color)
+        except tk.TclError:
+            pass
 
     def update_printer_status(self, connected: bool):
         self.printer_connected = connected
         color = "#388E3C" if connected else "#D32F2F"
-        self.print_indicator.itemconfig(self.print_dot, fill=color)
+        try:
+            self.print_indicator.itemconfig(self.print_dot, fill=color)
+        except tk.TclError:
+            pass
 
     def _start_status_checker(self):
         def check_loop():
-            cam_ok, printer_ok = check_hardware_status(self._settings)
-            self.run_on_ui(lambda: self.update_camera_status(cam_ok))
-            self.run_on_ui(lambda: self.update_printer_status(printer_ok))
+            while not self._stop_status_checker.is_set():
+                cam_ok, printer_ok = check_hardware_status(
+                    self._settings,
+                    camera_manager=self._camera_manager,
+                    printer=self._printer,
+                )
+                self.run_on_ui(lambda c=cam_ok: self.update_camera_status(c))
+                self.run_on_ui(lambda p=printer_ok: self.update_printer_status(p))
+                self._stop_status_checker.wait(HARDWARE_CHECK_INTERVAL_SEC)
 
         threading.Thread(target=check_loop, daemon=True).start()
 

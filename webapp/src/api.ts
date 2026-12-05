@@ -20,7 +20,7 @@ export interface EngineState {
   status: string
   preview: { id: number; kind: 'shot' | 'framed' | null; available: boolean }
   copies: { min: number; max: number; warn: number }
-  hardware: { camera: boolean | null; printer: boolean | null }
+  hardware: { camera: boolean | null; printer: boolean | null; camera_connection?: string }
   event: EventItem | null
   event_name: string
   user_email: string | null

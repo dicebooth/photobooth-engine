@@ -17,11 +17,18 @@ class PhotoManager:
     def __init__(self):
         self._camera = None
         self._settings_manager = Settings()
+        self._has_error = False
+
+    @property
+    def has_error(self) -> bool:
+        """True while the camera has an active gphoto2 connection/initialization error."""
+        return self._has_error
 
     def stop_camera(self):
         if self._settings_manager.get_mock_camera():
             return
-        self._camera.exit()
+        if self._camera is not None:
+            self._camera.exit()
 
     def get_shoot_from_camera(self, path, photo_name, user_interactor: UserInterface):
         """
@@ -90,6 +97,7 @@ class PhotoManager:
         except GPhoto2Error as e:
             print(e)
             print('something went wrong, re-initializing camera')
+            self._has_error = True
             self.init_camera()
             return self.get_shoot_from_camera(path, photo_name, user_interactor)
 
@@ -153,6 +161,7 @@ class PhotoManager:
         except GPhoto2Error as e:
             print(e)
             print('something went wrong')
+            self._has_error = True
             self.init_camera()
             return self.get_shoot_from_pc(path, photo_name, user_interactor)
 
@@ -290,10 +299,12 @@ class PhotoManager:
 
         if self._settings_manager.get_mock_camera() or self._settings_manager.get_camera_connection() == 'wifi':
             print("Mock camera or WiFi connection enabled. Skipping real camera initialization.")
+            self._has_error = False
             return
 
         from photobooth.consts import CAMERA_RETRY_DELAY_SEC
         while not camera_is_connected(self._settings_manager):
+            self._has_error = True
             print('camera not found. check if it\'s connected and try again')
             time.sleep(CAMERA_RETRY_DELAY_SEC)
 
@@ -303,6 +314,9 @@ class PhotoManager:
             _, camera = gp.gp_camera_new()
             self._camera = camera
             self._camera.init()
+            self._has_error = False
         except GPhoto2Error as e:
             print(e)
+            self._has_error = True
+            time.sleep(CAMERA_RETRY_DELAY_SEC)
             self.init_camera()

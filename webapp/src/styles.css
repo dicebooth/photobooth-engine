@@ -138,6 +138,11 @@ h2 {
   background: var(--ko);
 }
 
+.indicator-conn-icon {
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
 .icon-button {
   display: inline-flex;
   align-items: center;

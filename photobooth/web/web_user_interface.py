@@ -37,6 +37,9 @@ class WebUserInterface:
     def set_event_context(self, event: dict = None, framed_photos_path: str = None):
         self._session.set_event_context(event, framed_photos_path=framed_photos_path)
 
+    def set_hardware_sources(self, camera_manager=None, printer=None):
+        self._session.set_hardware_sources(camera_manager=camera_manager, printer=printer)
+
     def confirm_shot(self, photo_path, os_platform) -> bool:
         return self._ask_approval(photo_path, "shot",
                                   lambda: self._delegate.confirm_shot(photo_path, os_platform))

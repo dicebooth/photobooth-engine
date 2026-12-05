@@ -27,10 +27,17 @@ class Printer:
         self.enable_hotfolder = enable_hotfolder
         self.hotfolder_path = hotfolder_path
         self._filling_command = ""
+        self._has_error = False
         if user_options:
             self._filling_command = " ".join(f"-o {key}={value}" for key, value in user_options.items()) + " "
 
+    @property
+    def has_error(self) -> bool:
+        """True if the most recent print or preparation failed."""
+        return self._has_error
+
     def prepare(self) -> None:
+        self._has_error = False
 
         if self.mock:
             print("Mock printer enabled. Skipping printer preparation.")
@@ -75,10 +82,16 @@ class Printer:
 
         if self.enable_hotfolder:
             if not self.hotfolder_path or not os.path.isdir(self.hotfolder_path):
+                self._has_error = True
                 raise FileNotFoundError(f"Hotfolder directory does not exist: {self.hotfolder_path}")
             target_path = os.path.join(self.hotfolder_path, os.path.basename(file_path))
             print(f"Hotfolder enabled: copying {file_path} to {target_path}")
-            shutil.copy(file_path, target_path)
+            try:
+                shutil.copy(file_path, target_path)
+            except OSError:
+                self._has_error = True
+                raise
+            self._has_error = False
             try:
                 os.chmod(target_path, 0o777)
             except OSError:
@@ -107,8 +120,11 @@ class Printer:
 
         try:
             subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._has_error = False
             print(f'printed photos n.{printed_photos_number} and {printed_photos_number + 1}')
         except subprocess.CalledProcessError as e:
+            self._has_error = True
             print(f"An error occurred while printing: {e}")
         except FileNotFoundError:
+            self._has_error = True
             print("The 'lp' command was not found. Ensure CUPS is installed.")

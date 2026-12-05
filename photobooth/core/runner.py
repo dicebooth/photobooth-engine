@@ -78,6 +78,14 @@ class Runner:
     def active_event(self):
         return self._active_event
 
+    @property
+    def camera_manager(self) -> PhotoManager:
+        return self._camera
+
+    @property
+    def printer(self) -> Printer:
+        return self._printer
+
     def on_event_change(self, callback):
         """Register callback(event_dict_or_none, folder_manager) invoked whenever the active event changes."""
         self._event_change_callbacks.append(callback)

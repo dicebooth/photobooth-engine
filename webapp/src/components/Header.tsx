@@ -1,3 +1,4 @@
+import { Usb, Wifi } from 'lucide-react'
 import { EngineState } from '../api'
 import { Connection } from '../useEngineState'
 
@@ -9,12 +10,21 @@ interface Props {
   onLogout: () => void
 }
 
-function Indicator({ label, ok }: { label: string; ok: boolean | null }) {
+function CameraConnectionIcon({ mode }: { mode?: string }) {
+  const isWifi = mode?.toLowerCase() === 'wifi'
+  if (isWifi) {
+    return <Wifi className="indicator-conn-icon" size={14} aria-label="Connessione Wi-Fi" />
+  }
+  return <Usb className="indicator-conn-icon" size={14} aria-label="Connessione USB" />
+}
+
+function Indicator({ label, ok, icon }: { label: string; ok: boolean | null; icon?: React.ReactNode }) {
   const cls = ok === null ? 'unknown' : ok ? 'ok' : 'ko'
   return (
     <span className={`indicator ${cls}`} title={`${label}: ${ok === null ? 'verifica...' : ok ? 'ok' : 'non disponibile'}`}>
       <span className="dot" />
       {label}
+      {icon}
     </span>
   )
 }
@@ -27,7 +37,11 @@ export function Header({ state, connection, onOpenGallery, onSwitchEvent, onLogo
         <h1>{state?.event_name || 'Photobooth'}</h1>
       </button>
       <div className="header-right">
-        <Indicator label="Camera" ok={state?.hardware.camera ?? null} />
+        <Indicator
+          label="Camera"
+          ok={state?.hardware.camera ?? null}
+          icon={<CameraConnectionIcon mode={state?.hardware.camera_connection} />}
+        />
         <Indicator label="Stampa" ok={state?.hardware.printer ?? null} />
         <button className="icon-button" onClick={onOpenGallery} aria-label="Apri galleria scatti">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

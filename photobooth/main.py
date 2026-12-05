@@ -93,10 +93,12 @@ def main():
             on_switch_event=open_selector,
             on_logout=lambda: (handle_logout(), open_selector()),
         )
-
-        runner.prepare()
+        gui.set_hardware_sources(runner.camera_manager, runner.printer)
+        if web_ui is not None:
+            web_ui.set_hardware_sources(runner.camera_manager, runner.printer)
 
         def engine_thread_func():
+            runner.prepare()
             while runner.keep_going():
                 try:
                     runner.main_execution()
@@ -135,6 +137,7 @@ def main():
                 runner.set_event(None)
 
             runner.on_event_change(on_event_changed)
+            ui_adapter.set_hardware_sources(runner.camera_manager, runner.printer)
             ui_adapter.set_reprint_handler(runner.reprint)
             ui_adapter.set_event_select_handler(runner.set_event)
             ui_adapter.set_logout_handler(handle_logout)

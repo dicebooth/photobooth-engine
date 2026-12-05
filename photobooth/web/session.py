@@ -55,6 +55,8 @@ class WebSession:
         self._preview_jpeg = None
         self._camera_ok = None
         self._printer_ok = None
+        self._camera_manager = None
+        self._printer = None
 
         # Responses are delivered either to our own queue (headless mode) or to a delegate (e.g. the Tkinter GUI)
         self._responses = queue.Queue()
@@ -142,8 +144,20 @@ class WebSession:
             self._status = status
             self._bump()
 
+    def set_hardware_sources(self, camera_manager=None, printer=None):
+        """Attach runtime camera and printer managers for hardware status polling."""
+        with self._lock:
+            self._camera_manager = camera_manager
+            self._printer = printer
+
+    def get_hardware_sources(self) -> tuple:
+        with self._lock:
+            return self._camera_manager, self._printer
+
     def set_hardware_status(self, camera_ok: bool, printer_ok: bool):
         with self._lock:
+            if self._camera_ok == camera_ok and self._printer_ok == printer_ok:
+                return
             self._camera_ok = camera_ok
             self._printer_ok = printer_ok
             self._bump()
@@ -282,6 +296,7 @@ class WebSession:
             "hardware": {
                 "camera": self._camera_ok,
                 "printer": self._printer_ok,
+                "camera_connection": self._settings.get_camera_connection(),
             },
             "event": self._event,
             "event_name": self._event_name,

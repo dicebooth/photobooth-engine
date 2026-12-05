@@ -3,7 +3,9 @@ Mobile web portal package: lets an operator drive the photobooth from a smartpho
 Authenticated via Firebase Auth, with multi-event selection synced with the engine.
 """
 import threading
+import time
 
+from photobooth.consts import HARDWARE_CHECK_INTERVAL_SEC
 from photobooth.core.folder_manager import FolderManager
 from photobooth.settings_manager import Settings
 from photobooth.utils import check_hardware_status
@@ -33,10 +35,15 @@ def setup_web_portal(effect_list: list, host: str, port: int, backend=None, http
     if gui is not None:
         session.set_responder(gui.submit_response)
 
-    def check_hardware():
-        session.set_hardware_status(*check_hardware_status(settings))
+    def check_hardware_loop():
+        while True:
+            cam_mgr, printer = session.get_hardware_sources()
+            session.set_hardware_status(
+                *check_hardware_status(settings, camera_manager=cam_mgr, printer=printer)
+            )
+            time.sleep(HARDWARE_CHECK_INTERVAL_SEC)
 
-    threading.Thread(target=check_hardware, daemon=True).start()
+    threading.Thread(target=check_hardware_loop, daemon=True).start()
 
     cert_files = ensure_certificate(get_lan_ips()) if https else None
     start_portal_server(session, host, port, backend=backend, cert_files=cert_files)
