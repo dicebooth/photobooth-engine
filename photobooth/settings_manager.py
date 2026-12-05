@@ -1,3 +1,4 @@
+import os
 import yaml
 
 """
@@ -51,18 +52,18 @@ class Settings:
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
 
-        return yaml_dict['backend']
+        return os.getenv('BACKEND_URL') or yaml_dict.get('backend', '')
 
     def get_event_name(self) -> str:
         """
-        Method which returns the event name set in settings.yaml file.
+        Method which returns the fallback event name set in settings.yaml file (empty when multi-event is used).
         :return: event name
         """
 
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
 
-        return yaml_dict['event_name']
+        return yaml_dict.get('event_name', '')
 
     def get_print_size(self) -> str:
         """
@@ -76,16 +77,31 @@ class Settings:
 
         return yaml_dict.get('print_size', DEFAULT_PRINT_SIZE)  # Defaults to 4x6 if not specified
 
-    def get_client_secret(self) -> str:
+    def get_firebase_api_key(self) -> str:
         """
-        Method which returns the client secret set in settings.yaml file.
-        :return: client secret
+        Returns the Firebase Web API key from env (FIREBASE_API_KEY / VITE_FIREBASE_API_KEY) or settings.yaml.
         """
+        env_key = os.getenv('FIREBASE_API_KEY') or os.getenv('VITE_FIREBASE_API_KEY')
+        if env_key:
+            return env_key.strip()
 
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
 
-        return yaml_dict.get('client_secret', '')
+        return (yaml_dict.get('firebase_api_key') or '').strip()
+
+    def get_firebase_auth_emulator_host(self) -> str:
+        """
+        Returns the Firebase Auth Emulator host (e.g. 'localhost:9099') if configured via env or settings.yaml.
+        """
+        env_host = os.getenv('FIREBASE_AUTH_EMULATOR_HOST')
+        if env_host:
+            return env_host.strip()
+
+        with open(self._settings_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+
+        return (yaml_dict.get('firebase_auth_emulator_host') or '').strip()
 
     def get_capture_mode(self) -> str:
         """
@@ -179,3 +195,14 @@ class Settings:
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
         return yaml_dict.get('warn_num_photos', DEFAULT_WARN_NUM_PHOTOS)
+
+    def get_ui_mode(self) -> str:
+        """
+        Method which returns the UI mode (gui or cli) set in settings.yaml file.
+        :return: UI mode ('gui' or 'cli')
+        """
+        from photobooth.consts import DEFAULT_UI_MODE
+        with open(self._settings_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+        return yaml_dict.get('ui_mode', DEFAULT_UI_MODE).strip().lower()
+

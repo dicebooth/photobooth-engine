@@ -89,10 +89,10 @@ class UserInterface:
 
             print('Some error occurred, please try again')
 
-    def choose_times_to_print(self) -> int:
+    def choose_times_to_print(self):
         """
         Method which shows a menu in order to allow the user to insert the number of photos to print.
-        :return: times number to print the photo
+        :return: times number to print the photo, or None to go back to the photo approval
         """
 
         min_num = self._settings.get_min_num_photos()
@@ -100,7 +100,9 @@ class UserInterface:
 
         print('How many copies of the photo do you want to print?')
         while True:
-            times = input(f'choose between {min_num} up to {max_num}: ')
+            times = input(f'choose between {min_num} up to {max_num} (b to go back): ')
+            if times.strip().lower() == 'b':
+                return None
             if times.isdigit():
                 times = int(times)
                 if min_num <= times <= max_num:
@@ -251,3 +253,58 @@ class UserInterface:
             obj.render(timg.Ansi24HblockMethod)
         except Exception as e:
             print(f"Error rendering terminal preview: {e}")
+
+
+def cli_login_and_select_event(backend) -> dict:
+    """Prompt for Firebase email/password and event selection in CLI mode."""
+    import getpass
+    from photobooth.backend.backend_endpoint import FirebaseAuthError
+
+    while True:
+        if not backend.is_authenticated:
+            print("\n=== Login Firebase ===")
+            email = input("Email: ").strip()
+            password = getpass.getpass("Password: ")
+            try:
+                backend.sign_in(email, password)
+                print(f"Accesso effettuato come {backend.user_email}")
+            except FirebaseAuthError as exc:
+                print(f"Autenticazione fallita: {exc}")
+                continue
+
+        try:
+            events = backend.get_events()
+        except Exception as exc:
+            print(f"Errore nel caricamento degli eventi: {exc}")
+            choice = input("Vuoi riprovare con un altro account? [y/N]: ").strip().lower()
+            if choice == "y":
+                backend.logout()
+            continue
+
+        if not events:
+            print("Nessun evento disponibile per questo account.")
+            choice = input("Premi Invio per ricaricare oppure digita 'logout' per cambiare utente: ").strip().lower()
+            if choice == "logout":
+                backend.logout()
+            continue
+
+        if len(events) == 1:
+            chosen = events[0]
+            print(f"Evento selezionato automaticamente: {chosen['name']}\n")
+            return chosen
+
+        print("\n=== Seleziona Evento ===")
+        for idx, ev in enumerate(events, start=1):
+            city = f" - {ev['city']}" if ev.get("city") else ""
+            print(f"[{idx}] {ev['name']}{city}")
+        print("[0] Cambia account (Logout)")
+
+        raw = input("Scegli il numero dell'evento: ").strip()
+        if raw == "0":
+            backend.logout()
+            continue
+        if raw.isdigit() and 1 <= int(raw) <= len(events):
+            chosen = events[int(raw) - 1]
+            print(f"Evento selezionato: {chosen['name']}\n")
+            return chosen
+        print("Selezione non valida, riprova.")

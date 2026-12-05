@@ -7,13 +7,17 @@ from photobooth.user_interaction import UserInterface
 
 class FrameChooser():
 
-    def __init__(self) -> None:
+    def __init__(self, ui_adapter=None) -> None:
         self._settings = Settings()
         self._folders = FolderManager(self._settings.get_main_folder_path())
         self._assets = AssetManager()
         self._frame_list = self._assets.get_corners_names()
-        self._ui = UserInterface(self._frame_list)
+        if ui_adapter is not None:
+            self._ui = ui_adapter
+        else:
+            self._ui = UserInterface(self._frame_list)
         self._editor = Tailor()
+
         # 
         self._SINGLE_FRAME = False
         self._RANDOM_FRAME = True
@@ -41,6 +45,18 @@ class FrameChooser():
             [effect_path, accepted] = self.choice_edit_with_preview(photo_path)
 
         return [effect_path, accepted]
+
+    def confirm_frame(self, photo_path, effect_path) -> bool:
+        """
+        Method which shows again the preview of the photo with an already chosen frame,
+        used when the user goes back from the copies selection.
+        The preview is always shown, even if preview_post_frame is disabled, since the user asked for it.
+        :param photo_path: photo path to edit
+        :param effect_path: frame previously chosen
+        :return: True if the framed photo is accepted
+        """
+
+        return self._ui.show_preview_image(self._editor.prepare_single_photo(photo_path, effect_path))
 
     def show_random_edit(self, photo_path):
 

@@ -1,6 +1,5 @@
-# Folder and Event Settings
+# Folder Settings
 main_folder_path: "path_to_your_main_folder" # e.g. /home/pi/photobooth
-event_name: 'Your Event Name'
 
 # Camera and Capture Settings
 cam_name: 'Your_Camera_Name' # fetch it from gphoto2 --auto-detect
@@ -16,9 +15,10 @@ mock_printer: false
 enable_hotfolder: true
 printer_hotfolder_path: "path_to_your_hotfolder" # take it from DNP Hotfolder settings
 
-# Backend Integration Settings
-backend: "path_to_your_backend" # e.g. http://localhost:3000
-client_secret: "your_client_secret_from_backend"
+# Backend & Firebase Auth Settings
+backend: "your_backend_url" # e.g. http://localhost:8080
+firebase_api_key: "your_firebase_web_api_key" # Can also be set via FIREBASE_API_KEY env var
+firebase_auth_emulator_host: "" # Optional, e.g. localhost:9099 for local Firebase Auth emulator
 
 # Session and Limitations Settings
 min_num_photos: 1
