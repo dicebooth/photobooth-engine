@@ -57,6 +57,9 @@ class PhotoboothGUI:
         self._build_carousel()
         self._build_statusbar()
 
+        # Hide main window until login and event selection complete
+        self.root.withdraw()
+
         # Start background hardware status checker and main-thread UI queue pump
         self._drain_action_queue()
         self._start_status_checker()
@@ -115,12 +118,15 @@ class PhotoboothGUI:
                 if self._auth_dialog is not None and self._auth_dialog.winfo_exists():
                     self._auth_dialog.destroy()
                     self._auth_dialog = None
+                self.root.deiconify()
+                self.root.lift()
             else:
                 self.title_lbl.config(text="PHOTOBOOTH ENGINE")
                 self.root.title("Photobooth Engine")
                 self.gallery_items.clear()
                 self.selected_item_index = None
                 self._rebuild_carousel_widgets()
+                self.root.withdraw()
         self.run_on_ui(_apply)
 
     def open_auth_dialog(self, backend, on_event_selected, on_logout=None):
@@ -129,12 +135,16 @@ class PhotoboothGUI:
             self._auth_dialog.lift()
             return
 
+        root_visible = bool(self.root.winfo_viewable())
         dlg = tk.Toplevel(self.root)
         dlg.title("Accesso e Selezione Evento")
         dlg.geometry("460x480")
         dlg.configure(bg="#1E1E24")
-        dlg.transient(self.root)
-        dlg.grab_set()
+        if root_visible:
+            dlg.transient(self.root)
+            dlg.grab_set()
+        else:
+            dlg.protocol("WM_DELETE_WINDOW", self.root.destroy)
         self._auth_dialog = dlg
 
         container = ttk.Frame(dlg, style="Main.TFrame", padding=20)
