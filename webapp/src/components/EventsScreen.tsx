@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, EventItem, logout } from '../api'
 
 type EventStatus = 'upcoming' | 'ongoing' | 'ended'
@@ -45,12 +45,24 @@ export function EventsScreen({ activeEventId, userEmail, onSelect, onCancel }: P
   const [selectingId, setSelectingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const onSelectRef = useRef(onSelect)
+  onSelectRef.current = onSelect
+
   useEffect(() => {
     let active = true
     api
       .userEvents()
       .then((data) => {
-        if (active) setEvents(data)
+        if (!active) return
+        setEvents(data)
+        if (!activeEventId && data.length === 1) {
+          setSelectingId(data[0].id)
+          onSelectRef.current(data[0]).catch((err) => {
+            if (!active) return
+            setError(err instanceof Error ? err.message : 'Errore nella selezione evento.')
+            setSelectingId(null)
+          })
+        }
       })
       .catch(() => {
         if (active) setError('Impossibile caricare gli eventi.')
@@ -61,7 +73,7 @@ export function EventsScreen({ activeEventId, userEmail, onSelect, onCancel }: P
     return () => {
       active = false
     }
-  }, [])
+  }, [activeEventId])
 
   const handleSelect = async (event: EventItem) => {
     setSelectingId(event.id)

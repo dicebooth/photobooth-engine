@@ -229,6 +229,10 @@ class PhotoboothGUI:
                     ttk.Button(list_frame, text="Ricarica", command=_show_events).pack(pady=8)
                     return
 
+                if len(events) == 1 and not root_visible:
+                    _select(events[0])
+                    return
+
                 status_lbl.config(text=f"Account: {backend.user_email or ''}", foreground="#B0B0C0")
                 for ev in events:
                     city = f" · {ev['city']}" if ev.get("city") else ""

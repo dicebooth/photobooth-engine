@@ -288,6 +288,11 @@ def cli_login_and_select_event(backend) -> dict:
                 backend.logout()
             continue
 
+        if len(events) == 1:
+            chosen = events[0]
+            print(f"Evento selezionato automaticamente: {chosen['name']}\n")
+            return chosen
+
         print("\n=== Seleziona Evento ===")
         for idx, ev in enumerate(events, start=1):
             city = f" - {ev['city']}" if ev.get("city") else ""
