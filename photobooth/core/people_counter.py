@@ -1,6 +1,6 @@
-from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Optional
 
+from concurrent.futures import Future, ThreadPoolExecutor
 from photobooth.settings_manager import Settings
 
 """
@@ -12,12 +12,13 @@ The result is used to suggest the number of copies to print.
 
 class PeopleCounter:
 
-    def __init__(self, settings: Settings = None):
-        self._settings = settings or Settings()
+    def __init__(self, settings: Settings):
+        self._settings = settings
+        self._executor = None
+        self._detector = None
+
         self._enabled = self._settings.get_ai_people_counter()
         self._mock = self._settings.get_mock_people_counter()
-        self._detector = None
-        self._executor = None
 
     def is_enabled(self) -> bool:
         return self._enabled
@@ -26,6 +27,7 @@ class PeopleCounter:
         """
         Loads the model once at startup, so the first count does not pay the loading time.
         """
+
         if not self._enabled or self._mock:
             if self._mock:
                 print("Mock people counter enabled. Skipping model loading.")
@@ -41,6 +43,7 @@ class PeopleCounter:
         Starts counting in background, so detection overlaps with frame choice and upload.
         :return: a Future resolving to the face count (or None on failure), None if disabled
         """
+
         if not self._enabled:
             return None
         if self._executor is None:
@@ -52,6 +55,7 @@ class PeopleCounter:
         Counts the faces in the given photo.
         :return: number of faces, or None if detection failed
         """
+
         if not self._enabled:
             return None
         if self._mock:

@@ -20,6 +20,7 @@ DEFAULT_MAX_NUM_PHOTOS = 99
 DEFAULT_WARN_NUM_PHOTOS = 20
 DEFAULT_MOCK_CAMERA_FOLDER = "./test/assets/in"
 DEFAULT_MOCK_CAMERA_PHOTO = "CODEMI25_0305_01.jpg"
+DEFAULT_FRAME_PATH = "test/assets/frame.png"
 
 # AI people counter (libfacedetection YuNet model via OpenCV)
 DEFAULT_AI_PEOPLE_COUNTER = True

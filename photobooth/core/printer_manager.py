@@ -11,9 +11,9 @@
 # fit-to-page / scaling=X / fitplot
 # it is possible to check if the printer is supported by gutenprint here: https://gimp-print.sourceforge.io/p_Supported_Printers.php
 # warning: if the printer is supported by gutenprint it does not mean that has the flag StpiShrinkOutput=Shrink
-import subprocess
-import shutil
 import os
+import shutil
+import subprocess
 
 
 class Printer:
@@ -21,12 +21,12 @@ class Printer:
     def __init__(self, printer_name, user_options=None, print_size=None, mock=False, enable_hotfolder=False,
                  hotfolder_path=''):
         from photobooth.consts import DEFAULT_PRINT_SIZE
+        self._enable_hotfolder = enable_hotfolder
+        self._filling_command = ""
+        self._hotfolder_path = hotfolder_path
+        self._mock = mock
         self._printer_name = printer_name
         self._print_size = print_size or DEFAULT_PRINT_SIZE
-        self._mock = mock
-        self._enable_hotfolder = enable_hotfolder
-        self._hotfolder_path = hotfolder_path
-        self._filling_command = ""
         if user_options:
             self._filling_command = " ".join(f"-o {key}={value}" for key, value in user_options.items()) + " "
 

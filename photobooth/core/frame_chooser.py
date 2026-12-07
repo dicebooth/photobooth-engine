@@ -1,4 +1,3 @@
-from photobooth import utils
 from photobooth.core.folder_manager import FolderManager, AssetManager
 from photobooth.core.photo_edit_manager import Tailor
 from photobooth.settings_manager import Settings
@@ -7,31 +6,29 @@ from photobooth.user_interaction import UserInterface
 
 class FrameChooser():
 
-    def __init__(self) -> None:
-        self._settings = Settings()
-        self._folders = FolderManager(self._settings.get_main_folder_path())
-        self._assets = AssetManager()
-        self._frame_list = self._assets.get_corners_names()
-        self._ui = UserInterface(self._frame_list)
-        self._editor = Tailor()
+    def __init__(self, assets: AssetManager, editor: Tailor, folders: FolderManager,
+                 settings: Settings, ui: UserInterface) -> None:
+        self._assets = assets
+        self._editor = editor
+        self._folders = folders
+        self._settings = settings
+        self._ui = ui
 
+        self._frame_list = self._assets.get_corners_names()
         self._main_folder_path = self._settings.get_main_folder_path()
         self._SINGLE_FRAME = self._assets.is_frame_single()
-        if self._SINGLE_FRAME:
-            self._RANDOM_FRAME = False
-        else:
-            self._RANDOM_FRAME = True
+        self._RANDOM_FRAME = False
         self._random_frame_index = 0
 
     def choose_frame(self, photo_path):
         # effect_name = self._ui.choose_polaroid_effect()
-        # effect_path = utils.get_asset_path_from_name(effect_name)
+        # effect_path = self._assets.get_asset_path_from_name(effect_name)
         configured_frame = self._settings.get_frame_name()
         if configured_frame:
             effect_name = configured_frame
-            if not effect_name.endswith('.png'):
-                effect_name += '.png'
-            effect_path = utils.get_asset_path_from_name(effect_name, self._main_folder_path)
+            extension = self._assets.get_extension_from_frame_name(effect_name)
+            effect_name += extension
+            effect_path = self._assets.get_asset_path_from_name(effect_name)
             if not self._settings.get_preview_post_frame() or self._ui.show_preview_image(self._editor.prepare_single_photo(photo_path, effect_path)):
                 return [effect_path, True]
             else:
@@ -56,8 +53,9 @@ class FrameChooser():
         random_frame = self._frame_list[self._random_frame_index]
         self._random_frame_index = (self._random_frame_index + 1) % len(self._frame_list)
 
-        effect_name = random_frame + ".png"
-        effect_path = utils.get_asset_path_from_name(effect_name, self._main_folder_path)
+        effect_name = random_frame
+        extension = self._assets.get_extension_from_frame_name(effect_name)
+        effect_path = self._assets.get_asset_path_from_name(effect_name + extension)
         # ugly application to get faster
         # self._ui.show_preview_without_response(self._editor.prepare_single_photo(photo_path,effect_path))
         if not self._settings.get_preview_post_frame() or self._ui.show_preview_image(self._editor.prepare_single_photo(photo_path, effect_path)):
@@ -72,8 +70,9 @@ class FrameChooser():
         :return: effect path or False
         """
 
-        effect_name = self._assets.get_corners_names()[0] + ".png"
-        effect_path = utils.get_asset_path_from_name(effect_name, self._main_folder_path)
+        effect_name = self._assets.get_corners_names()[0]
+        extension = self._assets.get_extension_from_frame_name(effect_name)
+        effect_path = self._assets.get_asset_path_from_name(effect_name + extension)
         # ugly application to get faster
         # self._ui.show_preview_without_response(self._editor.prepare_single_photo(photo_path,effect_path))
         if not self._settings.get_preview_post_frame() or self._ui.show_preview_image(self._editor.prepare_single_photo(photo_path, effect_path)):
@@ -88,10 +87,11 @@ class FrameChooser():
         :param photo_path: photo path to edit
         :return: effect path
         """
+
         # in this case the photo was already accepted in the runner method, so only the edit will be chosen
         # in other words: here the logic to change the photo is not implemented
         while True:
             effect_name = self._ui.choose_polaroid_effect()
-            effect_path = utils.get_asset_path_from_name(effect_name, self._main_folder_path)
+            effect_path = self._assets.get_asset_path_from_name(effect_name)
             if not self._settings.get_preview_post_frame() or self._ui.show_preview_image(self._editor.prepare_single_photo(photo_path, effect_path)):
                 return [effect_path, True]

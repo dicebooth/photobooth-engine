@@ -1,19 +1,19 @@
-from photobooth.core.folder_manager import FolderManager, FileNaming, AssetManager
+import os
+import shutil
+
+from photobooth import utils
+from photobooth.backend.backend_manager import BackendManager
+from photobooth.backend.logger import setup_logging
 from photobooth.core.camera_manager import PhotoManager
 from photobooth.core.disaster_recovery import resume_old_session
+from photobooth.core.folder_manager import AssetManager, FileNaming, FolderManager
+from photobooth.core.frame_chooser import FrameChooser
+from photobooth.core.people_counter import PeopleCounter
 from photobooth.core.photo_edit_manager import Tailor
+from photobooth.core.printer_manager import Printer
 from photobooth.core.queue_manager import QueueManager
 from photobooth.settings_manager import Settings
 from photobooth.user_interaction import UserInterface
-from photobooth.core.printer_manager import Printer
-from photobooth.core.frame_chooser import FrameChooser
-from photobooth.core.people_counter import PeopleCounter
-from photobooth.backend.backend_manager import BackendManager
-from photobooth.backend.logger import setup_logging
-
-import os
-import shutil
-from photobooth import utils
 
 """
 Runner is the principal class that coordinates all the components of the application.
@@ -25,22 +25,19 @@ It provides methods to manage the life cycle of camera, editing and printing.
 class Runner:
 
     def __init__(self):
-        """
-        Constructor method.
-        """
-
         self._settings = Settings()
         self._print_size = self._settings.get_print_size()
-        self._folders = FolderManager(self._settings.get_main_folder_path())
-        self._camera = PhotoManager()
+
+        self._assets = AssetManager(self._settings)
+        self._camera = PhotoManager(self._settings)
         self._editor = Tailor(self._print_size)
+        self._folders = FolderManager(self._settings.get_main_folder_path())
+        self._file_naming = FileNaming(self._folders, self._settings)
+        self._people_counter = PeopleCounter(self._settings)
         self._queue = QueueManager(self._print_size)
-        self._continue = True
-        self._file_naming = FileNaming()
-        self._assets = AssetManager()
-        self._assets.rename_assets()
-        self._ui = UserInterface(self._assets.get_corners_names())
-        self._frame_chooser = FrameChooser()
+        self._ui = UserInterface(self._assets, self._folders, self._settings)
+        self._frame_chooser = FrameChooser(self._assets, self._editor, self._folders, self._settings, self._ui)
+
         # if in asset only one corner is present,
         # there is no need to ask the user every time which one apply
         self._printer = Printer(self._settings.get_printer_name(), self._settings.get_printer_options(),
@@ -51,7 +48,7 @@ class Runner:
             self._backend = BackendManager(self._settings.get_backend_url(), self._settings.get_client_secret())
         else:
             self._backend = None
-        self._people_counter = PeopleCounter(self._settings)
+        self._continue = True
 
     def prepare(self):
         """
@@ -62,6 +59,7 @@ class Runner:
         self._queue.load_queue()
         self._printer.prepare()
         self._people_counter.prepare()
+        self._ui.cleanup_old_previews()
         # if not self._settings.verify_logs_existence():
         #     self._settings.create_logs_file()
 
@@ -77,10 +75,11 @@ class Runner:
         At the end if there are 2 or more photos in the printing queue the printing process starts.
         """
 
-        disaster_has_happened = resume_old_session(self._folders.get_current_path())
+        disaster_has_happened = resume_old_session(self._folders, self._ui)
         photo_path = ''
         if isinstance(disaster_has_happened, str):
             photo_path = disaster_has_happened
+            self._file_naming.sync_session_with_photo(photo_path)
         else:
             [photo_path, _] = self.choice_photo_with_preview()
 
@@ -95,7 +94,7 @@ class Runner:
             return
 
         # ----   send to the server  ----
-        if self._settings.backend_enabled():
+        if self._backend is not None:
             self._backend.send_photo_and_edit(photo_path, effect_path)
         else:
             print("Backend disabled.")
@@ -168,5 +167,4 @@ class Runner:
     def final_cleaning(self):
         self._camera.stop_camera()
         self._people_counter.stop()
-        self._queue.dismiss()
         self._ui._remove_last_wsl_preview()

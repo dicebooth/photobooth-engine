@@ -3,7 +3,7 @@ main_folder_path: "path_to_your_main_folder" # e.g. /home/pi/photobooth
 event_name: 'Your Event Name'
 
 # Camera and Capture Settings
-cam_name: 'Your_Camera_Name' # fetch it from gphoto2 --auto-detect
+camera_name: 'Your_Camera_Name' # fetch it from gphoto2 --auto-detect
 camera_connection: 'usb' # usb or wifi
 camera_hotfolder_path: "path_to_your_camera_hotfolder"
 capture_mode: "camera" # pc or camera

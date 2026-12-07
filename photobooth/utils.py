@@ -5,20 +5,6 @@ import subprocess
 from photobooth.settings_manager import Settings
 
 
-def get_asset_path_from_name(asset_name : str, main_folder_path: str) -> str:
-    """
-    Method which returns the effect path starting from its name.
-    :return: effect path
-    """
-
-    # WARNING: if this function is not in the main folder of the project,
-    # it will not work properly
-    current_working_dir = main_folder_path
-    output_path = os.path.join(current_working_dir, 'assets')
-    output_path = os.path.join(output_path, asset_name)
-    return output_path
-
-
 def get_name_from_path(file_path :str) -> str:
     """
     Method which returns the last path part
@@ -69,32 +55,6 @@ def detect_os():
 
     return output_obj
 
-def get_string_from_photo_number(photo_number):
-    """
-    Method which returns the photo number as string.
-    :return: photo number as string
-    """
-
-    if len(str(photo_number)) == 1:
-        return f"0{photo_number}"
-
-    return photo_number
-
-def get_string_from_session_number(session_number):
-    """
-    Method which returns the session number as string.
-    :return: session number as string
-    """
-
-    if len(str(session_number)) == 1:
-        return f"000{session_number}"
-    elif len(str(session_number)) == 2:
-        return f"00{session_number}"
-    elif len(str(session_number)) == 3:
-        return f"0{session_number}"
-
-    return session_number
-
 def camera_is_connected(settings_manager: Settings) -> bool:
     """
     Method which verifies if the camera set in the settings.yaml file is connected to the PC.
@@ -103,7 +63,7 @@ def camera_is_connected(settings_manager: Settings) -> bool:
 
     output = subprocess.run(['gphoto2', '--auto-detect'], capture_output=True, text=True)
     for line in output.stdout.split('\n'):
-        if settings_manager.get_cam_name() in line:
+        if settings_manager.get_camera_name() in line:
             return True
 
     return False

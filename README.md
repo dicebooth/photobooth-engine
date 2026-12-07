@@ -11,7 +11,7 @@ The **Photobooth Engine** is a python-based core service designed to capture ima
 - **Automated Printing Integration**: Interfaces with system print queues and hotfolders (e.g., CUPS / Gutenprint / DNP printers).
 - **Flexible Configuration**: Configurable execution parameters, camera settings, and paths managed via standard YAML configuration files.
 - **Backend & Cloud Sync Support**: Supports uploading metadata and photo assets to backend endpoints.
-- **AI People Counter**: Counts the faces in each shoot photo with the [libfacedetection](https://github.com/ShiqiYu/libfacedetection) YuNet model and suggests it as the number of copies; the operator confirms with Enter or types a different number.
+- **AI People Counter**: Counts the faces in each shot photo with the [libfacedetection](https://github.com/ShiqiYu/libfacedetection) YuNet model and suggests it as the number of copies; the operator confirms with Enter or types a different number.
 
 ---
 
@@ -79,7 +79,7 @@ main_folder_path: "/path/to/photobooth_storage"
 event_name: "TechConference2026"
 
 # Camera & Capture Mode
-cam_name: "Canon EOS Rebel T6" # Match exact output from 'gphoto2 --auto-detect'
+camera_name: "Canon EOS Rebel T6" # Match exact output from 'gphoto2 --auto-detect'
 camera_connection: "usb"
 capture_mode: "camera"        # Options: 'camera' or 'pc' (for mock/local testing)
 mock_camera: false            # Set to true for hardware-free development

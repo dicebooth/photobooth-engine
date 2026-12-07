@@ -1,6 +1,7 @@
+from pathlib import Path
+
 from photobooth.backend.backend_endpoint import PhotoAPIClient
 from photobooth.core.photo_edit_manager import Tailor
-from pathlib import Path
 
 
 class BackendManager():

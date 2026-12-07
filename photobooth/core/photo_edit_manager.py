@@ -1,6 +1,6 @@
-from PIL import Image, ImageOps
-
 import os
+
+from PIL import Image, ImageOps
 
 from photobooth import utils
 
@@ -14,10 +14,10 @@ class Tailor:
 
     def __init__(self, print_size=None):
         from photobooth.consts import DEFAULT_PRINT_SIZE
-        self._print_size = print_size or DEFAULT_PRINT_SIZE
-        self._photo_path = ''
         self._effect_path = ''
         self._output_folder_path = ''
+        self._photo_path = ''
+        self._print_size = print_size or DEFAULT_PRINT_SIZE
 
     def set_infos(self, photo_list: list[str], effect_list: list[str], output_folder_path: str):
         """
@@ -79,7 +79,7 @@ class Tailor:
         # Rotate 90 degrees and resize both photos to landscape 4x3 (2000x1500)
         first_4x3 = first_photo.rotate(90, expand=True).resize(IMAGE_SIZE_4X3, Image.Resampling.LANCZOS)
         second_4x3 = second_photo.rotate(90, expand=True).resize(IMAGE_SIZE_4X3, Image.Resampling.LANCZOS)
- 
+
         # Create a new 2000x3000 canvas to stack them vertically (4x6 portrait print)
         output_image = Image.new('RGB', size=IMAGE_SIZE_4X6)
         output_image.paste(first_4x3, (0, 0))
@@ -148,8 +148,8 @@ class Tailor:
 
         # Ensure crop coordinates are within bounds (optional, but good practice)
         # If we shift too much, we might go out of bounds. For now, let's just crop.
-        # PIL handles out-of-bounds crop by padding with black if I recall correctly, 
-        # but usually crop() expects coordinates within the image. 
+        # PIL handles out-of-bounds crop by padding with black if I recall correctly,
+        # but usually crop() expects coordinates within the image.
         # However, since we are resizing to cover, we usually have some slack.
         # Let's just apply the offset.
 

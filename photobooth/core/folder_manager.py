@@ -3,7 +3,6 @@ import shutil
 import yaml
 
 from photobooth.settings_manager import Settings
-from photobooth import utils
 
 # FOLDERS EXPLANATION
 #
@@ -12,7 +11,6 @@ from photobooth import utils
 #       |___________> originals     [ all the originals chosen shots                                              ]
 #       |___________> output        [ all the outputs: cropped and cornered                                       ]
 #
-
 
 """
 FolderManager class manages the folders where photos are stored.
@@ -25,24 +23,24 @@ class FolderManager:
     def __init__(self, main_folder_path: str):
         self._main_folder_path = main_folder_path
         # now the paths of all the sub-folders
-        user_data_path = os.path.join(main_folder_path, 'user_data')
-        self._current_folder_path = os.path.join(user_data_path, 'current')
-        self._originals_folder_path = os.path.join(user_data_path, 'originals')
-        self._output_folder_path = os.path.join(user_data_path, 'output')
+        self._user_data_path = os.path.join(main_folder_path, 'user_data')
+        self._current_folder_path = os.path.join(self._user_data_path, 'current')
+        self._originals_folder_path = os.path.join(self._user_data_path, 'originals')
+        self._output_folder_path = os.path.join(self._user_data_path, 'output')
+
+        self._folder_list = [self._user_data_path, self._current_folder_path, self._originals_folder_path,
+                             self._output_folder_path]
 
         # then we check the folders consistency
-        self._folder_consistency_assurance()
+        self._folder_consistency_assurance(self._folder_list)
 
-    def _folder_consistency_assurance(self):
+    def _folder_consistency_assurance(self, folder_list):
         """
         Method which checks if the main folder and the sub-folders exist.
         If not, they will be created.
         """
 
         # if the sub-folders are missing, they will be created
-        user_data_path = os.path.join(self._main_folder_path, 'user_data')
-        folder_list = [self._main_folder_path, user_data_path, self._current_folder_path,
-                       self._originals_folder_path, self._output_folder_path]
         for folder in folder_list:
             if not os.path.exists(folder):
                 os.makedirs(folder)
@@ -98,10 +96,13 @@ It provides methods to get the photo name according to the convention and to inc
 
 class FileNaming:
 
-    def __init__(self):
+    def __init__(self, folders: FolderManager, settings: Settings):
         from photobooth.consts import TEMP_DATA_PATH
+        self._folders = folders
+        self._settings = settings
+
+        self._current_folder_path = self._folders.get_current_path()
         self._temp_data_path = TEMP_DATA_PATH
-        self._settings = Settings()
         self._ensure_file_exists()
 
     def _ensure_file_exists(self):
@@ -122,10 +123,35 @@ class FileNaming:
 
         session_number = yaml_dict["session"]
 
-        folder = FolderManager(self._settings.get_main_folder_path())
-        photo_number = utils.get_string_from_photo_number(len(os.listdir(folder.get_current_path())) + 1)
+        photo_number = self.get_string_from_photo_number(len(os.listdir(self._current_folder_path)) + 1)
 
-        return f"{self._settings.get_event_name()}_{utils.get_string_from_session_number(int(session_number) + 1)}_{photo_number}.jpg"
+        return f"{self._settings.get_event_name()}_{self.get_string_from_session_number(int(session_number) + 1)}_{photo_number}.jpg"
+
+    def get_string_from_photo_number(self, photo_number):
+        """
+        Method which returns the photo number as string.
+        :return: photo number as string
+        """
+
+        if len(str(photo_number)) == 1:
+            return f"0{photo_number}"
+
+        return photo_number
+
+    def get_string_from_session_number(self, session_number):
+        """
+        Method which returns the session number as string.
+        :return: session number as string
+        """
+
+        if len(str(session_number)) == 1:
+            return f"000{session_number}"
+        elif len(str(session_number)) == 2:
+            return f"00{session_number}"
+        elif len(str(session_number)) == 3:
+            return f"0{session_number}"
+
+        return session_number
 
     def increment_session_number(self):
         """
@@ -137,12 +163,32 @@ class FileNaming:
         with open(self._temp_data_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
 
-        yaml_dict["session"] = utils.get_string_from_session_number(int(yaml_dict["session"]) + 1)
+        yaml_dict["session"] = self.get_string_from_session_number(int(yaml_dict["session"]) + 1)
 
         with open(self._temp_data_path, 'w') as f:
             yaml.dump(yaml_dict, f, default_flow_style=False, allow_unicode=True)
 
         return yaml_dict["session"]
+
+    def sync_session_with_photo(self, photo_path: str):
+        """
+        After a disaster recovery, makes sure the session number is at least
+        the one written in the recovered photo name (EVENT_SSSS_NN.jpg).
+        """
+
+        name = os.path.splitext(os.path.basename(photo_path))[0]
+        try:
+            photo_session = int(name.rsplit('_', 2)[1])
+        except (IndexError, ValueError):
+            return  # unexpected name format: leave the session as it is
+
+        with open(self._temp_data_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+
+        if photo_session > int(yaml_dict["session"]):
+            yaml_dict["session"] = self.get_string_from_session_number(photo_session)
+            with open(self._temp_data_path, 'w') as f:
+                yaml.dump(yaml_dict, f, default_flow_style=False, allow_unicode=True)
 
 
 """
@@ -153,8 +199,32 @@ It provides methods to get the names of the available corners and to check if th
 
 class AssetManager:
 
-    def __init__(self):
-        self._assets_path = str(os.path.join(os.getcwd(), "assets"))
+    def __init__(self, settings: Settings):
+        self._settings = settings
+        self._default_frame_path = self._settings.get_default_frame_path()
+        self._main_folder_path = self._settings.get_main_folder_path()
+
+        self._asset_folder_path = str(os.path.join(self._main_folder_path, "assets"))
+        self._folder_list = [self._asset_folder_path]
+
+        self._folder_consistency_assurance(self._folder_list)
+
+    def _folder_consistency_assurance(self, folder_list):
+        """
+        Method which checks if the main folder and the sub-folders exist.
+        If not, they will be created.
+        """
+
+        # if the sub-folders are missing, they will be created
+        for folder in folder_list:
+            if not os.path.exists(folder):
+                os.makedirs(folder)
+                os.chmod(folder, 0o777)
+
+                shutil.copy(self._default_frame_path, self._asset_folder_path)
+
+    def get_asset_folder_path(self):
+        return self._asset_folder_path
 
     def is_frame_single(self) -> bool:
         """
@@ -164,10 +234,20 @@ class AssetManager:
 
         # check if the assets folder contains only one frame
         # if so, then we can skip the user choice
-        if len(os.listdir(self._assets_path)) == 1:
+        if len(self.get_corners_names()) == 1:
             return True
         else:
             return False
+
+    def get_asset_path_from_name(self, asset_name : str) -> str:
+        """
+        Method which returns the effect path starting from its name.
+        :return: effect path
+        """
+
+        # WARNING: if this function is not in the main folder of the project,
+        # it will not work properly
+        return os.path.join(self._asset_folder_path, asset_name)
 
     def get_corners_names(self) -> list:
         """
@@ -175,32 +255,38 @@ class AssetManager:
         :return: corner names list
         """
 
+        allowed_extensions = ('.jpeg', '.jpg', '.png')
+
         # get the names of the corners
         corner_list = []
-        for asset in os.listdir(self._assets_path):
-            name, _ = os.path.splitext(asset)
-            corner_list.append(name)
+        for asset in os.listdir(self._asset_folder_path):
+            name, ext = os.path.splitext(asset)
+            if ext.lower() in allowed_extensions:
+                corner_list.append(name)
 
         return corner_list
 
-    def rename_assets(self):
+    def get_extension_from_frame_name(self, frame_name: str) -> str | None:
         """
-        Normalizes the extension of PNG assets to lowercase (e.g. frame.PNG -> frame.png),
-        since frame paths are built by appending '.png' and Linux filesystems are case-sensitive.
-        Folders, hidden files and non-PNG files are left untouched.
+        Method which looks for a frame in the assets folder and returns its extension.
+        The frame name can be given with or without extension (e.g. 'frame' or 'frame.png').
+        Only .jpeg, .jpg and .png are accepted, case-insensitively (e.g. '.PNG' is fine).
+        :param frame_name: name of the frame file
+        :return: the extension as it is on disk (e.g. '.png', '.JPG'), None if the file
+                 does not exist or has an unsupported extension
         """
-        for asset in os.listdir(self._assets_path):
-            source = os.path.join(self._assets_path, asset)
-            if asset.startswith('.') or not os.path.isfile(source):
+
+        allowed_extensions = ('.jpeg', '.jpg', '.png')
+
+        for asset in os.listdir(self._asset_folder_path):
+            if not os.path.isfile(os.path.join(self._asset_folder_path, asset)):
                 continue
 
-            name, ext = os.path.splitext(asset)
-            if ext.lower() != '.png' or ext == '.png':
+            asset_name, asset_ext = os.path.splitext(asset)
+            if asset_ext.lower() not in allowed_extensions:
                 continue
 
-            target = os.path.join(self._assets_path, name + '.png')
-            # on case-insensitive filesystems (macOS, Windows) target and source are the same file
-            if os.path.exists(target) and not os.path.samefile(source, target):
-                print(f"Warning: cannot rename {asset}, {name}.png already exists in assets.")
-                continue
-            os.rename(source, target)
+            if frame_name in (asset, asset_name):
+                return asset_ext
+
+        return None

@@ -1,14 +1,15 @@
 from __future__ import annotations
-import base64
-import io
 import asyncio
-import threading
-from typing import Tuple
-from uuid import UUID
+import base64
 import httpx
-from PIL import Image
-from urllib.parse import urljoin
+import io
 import logging
+import threading
+
+from PIL import Image
+from typing import Tuple
+from urllib.parse import urljoin
+from uuid import UUID
 
 from photobooth.consts import LOGGER_NAME, DEFAULT_BACKEND_URL, DEFAULT_CLIENT_ID, DEFAULT_TIMEOUT
 
@@ -17,6 +18,7 @@ logger = logging.getLogger(LOGGER_NAME)
 
 
 class PhotoAPIClient:
+
     def __init__(
             self,
             base_url: str = DEFAULT_BACKEND_URL,
@@ -45,6 +47,7 @@ class PhotoAPIClient:
 
     async def login(self, force: bool = False):
         """Perform login to get JWT Bearer token (async)."""
+
         if not self.client_secret:
             return
 
@@ -68,6 +71,7 @@ class PhotoAPIClient:
 
     def login_sync(self, force: bool = False):
         """Perform login to get JWT Bearer token (sync)."""
+
         if not self.client_secret:
             return
 
@@ -92,6 +96,7 @@ class PhotoAPIClient:
         """
         Send a PIL image as PNG base64 to POST /photos and return the new photo UUID (async).
         """
+
         logger.info(f"Uploading '{photo_name}' started")
 
         if img.mode not in ("RGB", "RGBA", "L", "LA"):

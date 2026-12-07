@@ -1,11 +1,13 @@
-from photobooth.settings_manager import Settings
-from photobooth.user_interaction import UserInterface
-from gphoto2 import GPhoto2Error
-from photobooth.utils import camera_is_connected
-import gphoto2 as gp
 import os
 import time
 import shutil
+import subprocess
+
+import gphoto2 as gp
+
+from gphoto2 import GPhoto2Error
+from photobooth.settings_manager import Settings
+from photobooth.user_interaction import UserInterface
 
 """
 PhotoManager class manages the camera operations, such as initialization and photo capturing.
@@ -14,12 +16,12 @@ PhotoManager class manages the camera operations, such as initialization and pho
 
 class PhotoManager:
 
-    def __init__(self):
+    def __init__(self, settings: Settings):
         self._camera = None
-        self._settings_manager = Settings()
+        self._settings = settings
 
     def stop_camera(self):
-        if self._settings_manager.get_mock_camera():
+        if self._settings.get_mock_camera():
             return
         self._camera.exit()
 
@@ -33,14 +35,14 @@ class PhotoManager:
         :return: shot photo path
         """
 
-        if self._settings_manager.get_camera_connection() == 'wifi':
+        if self._settings.get_camera_connection() == 'wifi':
             return self.get_shoot_from_wifi(path, photo_name, user_interactor)
 
-        if self._settings_manager.get_mock_camera():
+        if self._settings.get_mock_camera():
             user_interactor.wait_for_camera_shutter()
             target = os.path.join(path, photo_name)
-            mock_dir = self._settings_manager.get_mock_camera_folder()
-            mock_source = os.path.join(mock_dir, self._settings_manager.get_mock_camera_photo())
+            mock_dir = self._settings.get_mock_camera_folder()
+            mock_source = os.path.join(mock_dir, self._settings.get_mock_camera_photo())
             if not os.path.exists(mock_source) and os.path.exists(mock_dir):
                 files = [f for f in os.listdir(mock_dir) if f.lower().endswith(('.jpg', '.jpeg', '.png'))]
                 if files:
@@ -103,14 +105,14 @@ class PhotoManager:
         :return: shot photo path
         """
 
-        if self._settings_manager.get_camera_connection() == 'wifi':
+        if self._settings.get_camera_connection() == 'wifi':
             return self.get_shoot_from_wifi(path, photo_name, user_interactor)
 
-        if self._settings_manager.get_mock_camera():
+        if self._settings.get_mock_camera():
             user_interactor.press_to_shoot()
             target = os.path.join(path, photo_name)
-            mock_dir = self._settings_manager.get_mock_camera_folder()
-            mock_source = os.path.join(mock_dir, self._settings_manager.get_mock_camera_photo())
+            mock_dir = self._settings.get_mock_camera_folder()
+            mock_source = os.path.join(mock_dir, self._settings.get_mock_camera_photo())
             if not os.path.exists(mock_source) and os.path.exists(mock_dir):
                 files = [f for f in os.listdir(mock_dir) if f.lower().endswith(('.jpg', '.jpeg', '.png'))]
                 if files:
@@ -175,8 +177,9 @@ class PhotoManager:
         :param user_interactor: the user interactor instance to manage user interactions
         :return: shot photo path
         """
+
         user_interactor.wait_for_camera_shutter()
-        hotfolder = self._settings_manager.get_camera_hotfolder_path()
+        hotfolder = self._settings.get_camera_hotfolder_path()
         if not hotfolder:
             print("Warning: camera_hotfolder_path is not configured.")
             return None
@@ -251,6 +254,7 @@ class PhotoManager:
         """
         Saves the last read wifi ID to temp_data.yaml and removes any obsolete lists.
         """
+
         from photobooth.consts import TEMP_DATA_PATH
         temp_data_path = TEMP_DATA_PATH
         try:
@@ -274,6 +278,7 @@ class PhotoManager:
         """
         Verifies if the image is valid and not truncated by loading its pixel data.
         """
+
         try:
             from PIL import Image
             with Image.open(file_path) as img:
@@ -288,12 +293,12 @@ class PhotoManager:
         If something goes wrong, it retries by recursion until the camera is connected.
         """
 
-        if self._settings_manager.get_mock_camera() or self._settings_manager.get_camera_connection() == 'wifi':
+        if self._settings.get_mock_camera() or self._settings.get_camera_connection() == 'wifi':
             print("Mock camera or WiFi connection enabled. Skipping real camera initialization.")
             return
 
         from photobooth.consts import CAMERA_RETRY_DELAY_SEC
-        while not camera_is_connected(self._settings_manager):
+        while not self.camera_is_connected():
             print('camera not found. check if it\'s connected and try again')
             time.sleep(CAMERA_RETRY_DELAY_SEC)
 
@@ -306,3 +311,16 @@ class PhotoManager:
         except GPhoto2Error as e:
             print(e)
             self.init_camera()
+
+    def camera_is_connected(self) -> bool:
+        """
+        Method which verifies if the camera set in the settings.yaml file is connected to the PC.
+        :return: True if the camera is connected, No if not
+        """
+
+        output = subprocess.run(['gphoto2', '--auto-detect'], capture_output=True, text=True)
+        for line in output.stdout.split('\n'):
+            if self._settings.get_camera_name() in line:
+                return True
+
+        return False

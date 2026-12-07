@@ -6,14 +6,14 @@ QueueManager class manages the photo and edit queues.
 It provides methods to add photos and edits to the queues, check if the photo queue is ready, and get photos and edits from the queues.
 """
 
-
 class QueueManager:
 
     def __init__(self, print_size=None):
         from photobooth.consts import DEFAULT_PRINT_SIZE, TEMP_DATA_PATH
+        self._dict = {'photos': [], 'edits': []}
         self._print_size = print_size or DEFAULT_PRINT_SIZE
         self._queue_path = TEMP_DATA_PATH
-        self._dict = {'photos': [], 'edits': []}
+
         self._ensure_file_exists()
 
     def _ensure_file_exists(self):

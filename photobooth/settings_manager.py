@@ -36,7 +36,7 @@ class Settings:
             yaml_dict = yaml.safe_load(yaml_file)
         return yaml_dict.get('printer_options', {})
 
-    def get_cam_name(self) -> str:
+    def get_camera_name(self) -> str:
         """
         Method which returns the camera name set in settings.yaml file.
         :return: camera name
@@ -45,7 +45,7 @@ class Settings:
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
 
-        return yaml_dict['cam_name']
+        return yaml_dict['camera_name']
 
     def get_backend_url(self) -> str:
         with open(self._settings_path, 'r') as yaml_file:
@@ -221,3 +221,9 @@ class Settings:
         with open(self._settings_path, 'r') as yaml_file:
             yaml_dict = yaml.safe_load(yaml_file)
         return yaml_dict.get('mock_camera_photo', DEFAULT_MOCK_CAMERA_PHOTO)
+
+    def get_default_frame_path(self) -> str:
+        from photobooth.consts import DEFAULT_FRAME_PATH
+        with open(self._settings_path, 'r') as yaml_file:
+            yaml_dict = yaml.safe_load(yaml_file)
+        return yaml_dict.get('default_frame_path', DEFAULT_FRAME_PATH)

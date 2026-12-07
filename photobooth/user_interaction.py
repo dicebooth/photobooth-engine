@@ -1,9 +1,12 @@
-from PIL import Image
-from photobooth.utils import Platform, detect_os
 import os
 import shutil
 import subprocess
+
+from PIL import Image
+
+from photobooth.core.folder_manager import AssetManager, FolderManager
 from photobooth.settings_manager import Settings
+from photobooth.utils import Platform, detect_os
 
 """
 UserInterface class offers methods to manage user interaction through choices about photo goodness, effects to apply and so on.
@@ -12,9 +15,11 @@ UserInterface class offers methods to manage user interaction through choices ab
 
 class UserInterface:
 
-    def __init__(self, polaroid_effect_list: list):
-        self.effect_list = polaroid_effect_list
-        self._settings = Settings()
+    def __init__(self, assets: AssetManager, folders: FolderManager, settings: Settings):
+        self._assets = assets
+        self._folders = folders
+        self._effect_list = self._assets.get_corners_names()
+        self._settings = settings
 
     def choose_polaroid_effect(self) -> str:
         """
@@ -26,21 +31,22 @@ class UserInterface:
 
         while True:
             index = 1
-            for effect_name in self.effect_list:
+            for effect_name in self._effect_list:
                 print(f'[{index}]: {effect_name}')
                 index = index + 1
 
             chosen_edit = input('pick a number: ')
             if chosen_edit.isdigit():
                 chosen_edit = int(chosen_edit)
-                if 0 < chosen_edit <= 10:
+                if 0 < chosen_edit <= len(self._effect_list):
                     print('alright')
                     break
 
             print('Some error occurred, please try again')
 
-        file_name = self.effect_list[chosen_edit - 1] + '.png'
-        return file_name
+        frame_name = self._effect_list[chosen_edit - 1]
+        extension = self._assets.get_extension_from_frame_name(frame_name)
+        return frame_name + extension
 
     def confirm_shot(self, photo_path, os_platform: Platform) -> bool:
         """
@@ -144,6 +150,7 @@ class UserInterface:
         """
         Method which notifies the user to press the shutter button on the camera.
         """
+
         print('Ready! Press the shutter button on the camera to take the photo.')
 
     def press_to_shoot(self):
@@ -179,14 +186,17 @@ class UserInterface:
             else:
                 print('some error occurred')
 
-    def visualize_current_photos(self, path):
+    def visualize_current_photos(self):
         """
         Method used in case of disaster recovery procedure execution.
         Shows a menu in order to allow the user to choose the photo they want to recover.
         :param path: current folder path
         """
 
-        photos_list = os.listdir(path)
+        current_folder_path = self._folders.get_current_path()
+        originals_folder_path = self._folders.get_originals_path()
+
+        photos_list = os.listdir(current_folder_path)
         import re
         def natural_sort_key(s):
             return [int(text) if text.isdigit() else text.lower() for text in re.split(r'(\d+)', s)]
@@ -196,22 +206,28 @@ class UserInterface:
         # subprocess.run(["nautilus", path]) #TODO make it cross platform
 
         while True:
-            for i in range(0, len(photos_list)):
-                print(f"{i + 1}. Visualize {photos_list[i]}")
-            choice = int(input("Enter your choice: "))
-            if 1 <= choice <= (len(photos_list)):
-                op_sys = detect_os()
-                result = self.confirm_shot(os.path.join(path, photos_list[choice - 1]), op_sys)
-                if result is True:
-                    return os.path.join(path, photos_list[choice - 1])
-
-            print("Please enter a valid choice")
+            try:
+                for i in range(0, len(photos_list)):
+                    print(f"{i + 1}. Visualize {photos_list[i]}")
+                choice = int(input("Enter your choice: "))
+                if 1 <= choice <= (len(photos_list)):
+                    op_sys = detect_os()
+                    if self.confirm_shot(os.path.join(current_folder_path, photos_list[choice - 1]), op_sys):
+                        return os.path.join(current_folder_path, photos_list[choice - 1])
+                    else:
+                        shutil.move(os.path.join(current_folder_path, photos_list[choice - 1]),
+                                    os.path.join(originals_folder_path, photos_list[choice - 1]))
+                        print('Photo rejected, retrying...')
+                        return
+            except ValueError:
+                print("Please enter a valid choice")
 
     def _show_image(self, img: Image):
         """
         Helper method to show an image in a native viewer.
         On macOS, if running as root, it ensures the temporary file has correct permissions for the logged-in user.
         """
+
         if self._settings.get_terminal_preview():
             self._show_terminal_preview(img)
             return
@@ -250,6 +266,7 @@ class UserInterface:
         Windows sees WSL files as network files (\\\\wsl.localhost\\...) and asks permission before opening them
         ('Open File - Security Warning'), so a copy in the Windows temp folder is opened instead.
         """
+
         try:
             preview_path = self._new_wsl_preview_path(os.path.splitext(path)[1])
             shutil.copyfile(path, preview_path)
@@ -261,6 +278,7 @@ class UserInterface:
         """
         Opens a file from WSL with the default Windows application.
         """
+
         try:
             windows_path = subprocess.check_output(['wslpath', '-w', path]).decode().strip()
             # single quotes keep paths with spaces intact; inner single quotes are escaped by doubling them
@@ -274,6 +292,7 @@ class UserInterface:
         Returns a new temp file path for a preview, in the Windows temp folder when available,
         and deletes the previous preview.
         """
+
         import tempfile
         self._remove_last_wsl_preview()
         fd, temp_path = tempfile.mkstemp(prefix='photobooth_preview_', suffix=suffix,
@@ -287,6 +306,7 @@ class UserInterface:
         Returns the Windows temp folder as a WSL path (e.g. /mnt/c/Users/<user>/AppData/Local/Temp).
         It is computed once; if it cannot be found, None is returned and the Linux temp folder is used.
         """
+
         if not hasattr(self, '_windows_temp_dir'):
             self._windows_temp_dir = None
             try:
@@ -304,6 +324,7 @@ class UserInterface:
         Deletes the temp file of the previous preview: the Windows viewer opens it asynchronously,
         so it cannot be removed right after opening it.
         """
+
         last_preview = getattr(self, '_last_wsl_preview', None)
         if last_preview:
             try:
@@ -312,10 +333,28 @@ class UserInterface:
                 pass
             self._last_wsl_preview = None
 
+    def cleanup_old_previews(self):
+        """
+        Deletes the preview files left by previous runs (WSL only).
+        """
+
+        if not detect_os().is_wsl():
+            return
+
+        import glob
+        import tempfile
+        temp_dir = self._get_windows_temp_dir() or tempfile.gettempdir()
+        for f in glob.glob(os.path.join(temp_dir, 'photobooth_preview_*')):
+            try:
+                os.remove(f)
+            except OSError:
+                pass  # e.g. still open in the Windows viewer
+
     def _show_terminal_preview(self, image_or_path):
         """
         Shows a preview of the photo in the terminal directly using timg.
         """
+
         import timg
         import shutil
 

@@ -1,5 +1,5 @@
 import logging
-from logging.handlers import RotatingFileHandler
+
 
 def setup_logging() -> None:
     from photobooth.consts import LOGGER_NAME, UPLOAD_LOG_FILE
