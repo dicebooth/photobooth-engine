@@ -54,16 +54,3 @@ def detect_os():
         output_obj = Platform('Windows')
 
     return output_obj
-
-def camera_is_connected(settings_manager: Settings) -> bool:
-    """
-    Method which verifies if the camera set in the settings.yaml file is connected to the PC.
-    :return: True if the camera is connected, No if not
-    """
-
-    output = subprocess.run(['gphoto2', '--auto-detect'], capture_output=True, text=True)
-    for line in output.stdout.split('\n'):
-        if settings_manager.get_camera_name() in line:
-            return True
-
-    return False
