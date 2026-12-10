@@ -28,11 +28,11 @@ class Runner:
         self._settings = Settings()
         self._print_size = self._settings.get_print_size()
 
-        self._assets = AssetManager(self._settings)
+        self._assets = AssetManager(self._settings.get_default_frame_path(), self._settings.get_main_folder_path())
         self._camera = PhotoManager(self._settings)
         self._editor = Tailor(self._print_size)
         self._folders = FolderManager(self._settings.get_main_folder_path())
-        self._file_naming = FileNaming(self._folders, self._settings)
+        self._file_naming = FileNaming(self._folders.get_current_path(), self._settings)
         self._people_counter = PeopleCounter(self._settings)
         self._queue = QueueManager(self._print_size)
         self._ui = UserInterface(self._assets, self._folders, self._settings)

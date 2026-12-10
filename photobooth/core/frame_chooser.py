@@ -10,7 +10,6 @@ class FrameChooser():
                  settings: Settings, ui: UserInterface) -> None:
         self._assets = assets
         self._editor = editor
-        self._folders = folders
         self._settings = settings
         self._ui = ui
 

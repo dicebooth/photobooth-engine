@@ -96,12 +96,11 @@ It provides methods to get the photo name according to the convention and to inc
 
 class FileNaming:
 
-    def __init__(self, folders: FolderManager, settings: Settings):
+    def __init__(self, current_folder_path: str, settings: Settings):
         from photobooth.consts import TEMP_DATA_PATH
-        self._folders = folders
         self._settings = settings
 
-        self._current_folder_path = self._folders.get_current_path()
+        self._current_folder_path = current_folder_path
         self._temp_data_path = TEMP_DATA_PATH
         self._ensure_file_exists()
 
@@ -199,10 +198,9 @@ It provides methods to get the names of the available corners and to check if th
 
 class AssetManager:
 
-    def __init__(self, settings: Settings):
-        self._settings = settings
-        self._default_frame_path = self._settings.get_default_frame_path()
-        self._main_folder_path = self._settings.get_main_folder_path()
+    def __init__(self, default_frame_path: str, main_folder_path: str):
+        self._default_frame_path = default_frame_path
+        self._main_folder_path = main_folder_path
 
         self._asset_folder_path = str(os.path.join(self._main_folder_path, "assets"))
         self._folder_list = [self._asset_folder_path]
@@ -222,9 +220,6 @@ class AssetManager:
                 os.chmod(folder, 0o777)
 
                 shutil.copy(self._default_frame_path, self._asset_folder_path)
-
-    def get_asset_folder_path(self):
-        return self._asset_folder_path
 
     def is_frame_single(self) -> bool:
         """
